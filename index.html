@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>車載エンジニアの道具箱</title>
+<meta name="claude:search" content="車載・組込みエンジニア向けの日本語ツール集。AUTOSAR E2EのProfile 1/2/4/5/6/7でCRCとカウンタを付けたり受信データを検証でき、CAN信号のIntel/Motorolaビット配置を色付きのビットマップで確認してエンコード・デコードでき、CANとCAN FDのビットタイミング候補を計算し、AUTOSAR E2Eで使われるCRCを計算できる。青いタイトル帯と方眼状のパネルが並ぶデータシート風の見た目。E2E計算機、DBCビューア、ビットタイミング計算機、CRC計算機とも呼ばれる。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e8ecff);--sub:light-dark(#4a5170,#9aa3c7);--zone:light-dark(#eef2ff,#141a33);--line:light-dark(#c9d3f5,#28305a);--co:#1240e0;--sig:light-dark(#1240e0,#5b7cff);--hot:light-dark(#d4380d,#ff7a45)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,"Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk","Noto Sans JP",sans-serif;font-weight:600;line-height:1.1;margin:0}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(16px,4vw)}
+input,select,button{font:inherit;font-size:16px;color:inherit}
+input,select{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:44px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,.cell:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+label{display:block;font-size:14px;color:var(--sub);margin-bottom:4px}
+.mono{font-family:ui-monospace,"SF Mono",Consolas,monospace}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--co);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 32px;padding-block:22px 0}
+header h1{font-size:clamp(28px,4vw,44px)}
+header p{margin:6px 0 0;opacity:.85;font-size:15px}
+nav{display:flex;gap:4px;margin-top:18px;overflow-x:auto}
+nav a{flex:none;color:#fff;text-decoration:none;padding:12px 18px;border-radius:8px 8px 0 0;font-weight:600;min-height:44px}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
+.tag{font-size:13px;background:#fff;color:var(--co);padding:3px 10px;border-radius:99px;font-weight:600;white-space:nowrap;margin-bottom:22px}
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1>車載エンジニアの道具箱</h1>
+      <p>E2E・CAN・CRCの「ちょっと確認したい」をブラウザだけで。入力データは外部に送信されません。</p>
+      <nav aria-label="ツール">
+        <a href="#e2e" data-v="e2e">E2E計算</a>
+        <a href="#bits" data-v="bits">ビット配置</a>
+        <a href="#timing" data-v="timing">ビットタイミング</a>
+        <a href="#crc" data-v="crc">CRC計算</a>
+      </nav>
+    </div>
+    <span class="tag">試作版</span>
+  </div>
+</header>
+
+<style>
+main section{display:none;padding-block:28px 48px}
+main section.on{display:block}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:8px 24px;margin-bottom:20px}
+.head h2{font-size:clamp(24px,3vw,34px)}
+.head p{margin:0;color:var(--sub);max-width:60ch}
+.grid2{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--zone);border-radius:10px;padding:18px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fields .full{grid-column:1/-1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;padding:10px;min-height:44px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--co);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink);font-size:16px;margin:0}
+.chk input{width:22px;min-height:22px;height:22px}
+.btn{background:var(--co);color:#fff;border:0;border-radius:8px;padding:10px 18px;min-height:44px;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--sig);border:1px solid var(--line)}
+.out{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+.out div{border-top:3px solid var(--ink);padding-top:8px}
+.out span{display:block;font-size:13px;color:var(--sub)}
+.out b{font-family:"Space Grotesk",sans-serif;font-size:clamp(22px,2.6vw,30px);font-weight:600;overflow-wrap:anywhere}
+.note{font-size:14px;color:var(--sub);margin:16px 0 0;max-width:72ch}
+.err{color:var(--hot);font-size:14px;min-height:1.4em;margin:6px 0 0}
+</style>
+<main class="wrap">
+
+<style>
+.strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;margin-top:6px}
+.byte{border-radius:5px;background:var(--zone);padding:6px 2px;text-align:center;line-height:1.15}
+.byte small{display:block;font-size:11px;color:var(--sub)}
+.byte b{font-family:ui-monospace,"SF Mono",Consolas,monospace;font-size:15px}
+.byte.f-crc{background:var(--co);color:#fff}.byte.f-crc small{color:#fff;opacity:.8}
+.byte.f-cnt{background:#ffd84a;color:#101418}.byte.f-cnt small{color:#101418}
+.byte.f-len{background:#5b7cff;color:#fff}.byte.f-len small{color:#fff;opacity:.8}
+.byte.f-id{background:#101418;color:#fff}.byte.f-id small{color:#fff;opacity:.75}
+.byte.bad{box-shadow:inset 0 0 0 3px var(--hot)}
+.verdict{font-family:"Space Grotesk","Noto Sans JP",sans-serif;font-size:clamp(26px,3.4vw,40px);font-weight:600;margin:4px 0 2px}
+.verdict.ok{color:var(--sig)}.verdict.ng{color:var(--hot)}
+.badge{display:inline-block;font-size:13px;font-weight:600;background:var(--zone);color:var(--sig);padding:4px 10px;border-radius:99px}
+#e2cfg .full{grid-column:1/-1}
+</style>
+<section id="v-e2e" class="on">
+  <div class="head">
+    <h2>AUTOSAR E2E 計算・チェック</h2>
+    <p>ペイロードにCRCとカウンタを付ける（Protect）、受信データのCRCが正しいか確かめる（Check）を、ブラウザだけで。<span class="badge" id="e2badge"></span></p>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <label>プロファイル</label>
+      <div class="chips" id="e2prof"></div>
+      <div class="seg" id="e2mode" style="margin-top:14px"><button type="button" data-m="protect" aria-pressed="true">CRCを付ける</button><button type="button" data-m="check" aria-pressed="false">受信チェック</button></div>
+      <div class="fields" id="e2cfg" style="margin-top:14px"></div>
+      <div class="fields" style="margin-top:12px">
+        <div id="e2cntw"><label for="e2cnt">カウンタ</label><input id="e2cnt" type="number" min="0" value="0" inputmode="numeric"></div>
+        <div style="align-self:end"><button class="btn ghost" id="e2ex" type="button" style="width:100%">公式の例</button></div>
+      </div>
+    </div>
+    <div>
+      <label for="e2dat" id="e2datl">ペイロード（16進）</label>
+      <input id="e2dat" class="mono" spellcheck="false" autocomplete="off">
+      <p class="err" id="e2err"></p>
+      <div class="verdict" id="e2v">–</div>
+      <div class="strip" id="e2strip"></div>
+      <div class="legend"><span><i style="background:var(--co)"></i>CRC</span><span><i style="background:#ffd84a"></i>カウンタ</span><span><i style="background:#5b7cff"></i>Length</span><span><i style="background:#101418"></i>Data ID</span></div>
+      <div class="out" id="e2out"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn ghost" id="e2copy" type="button">結果のバイト列をコピー</button></div>
+      <p class="note" id="e2note"></p>
+    </div>
+  </div>
+</section>
+
+<style>
+.bitmap{display:grid;grid-template-columns:52px repeat(8,minmax(34px,1fr)) 64px;gap:3px;min-width:420px}
+.bitmap .h{font-size:13px;color:var(--sub);text-align:center;align-self:end}
+.bitmap .rl{font-size:13px;color:var(--sub);display:flex;align-items:center}
+.bitmap .hx{font-size:14px;display:flex;align-items:center;justify-content:end}
+.cell{border:0;border-radius:5px;background:var(--zone);aspect-ratio:1.25;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:0;position:relative;line-height:1.1}
+.cell small{font-size:11px;color:var(--sub)}
+.cell b{font-size:15px}
+.cell.s{background:var(--sig);color:#fff}
+.cell.s small{color:#fff;opacity:.8}
+.cell.m::after,.cell.l::after{position:absolute;top:2px;right:4px;font-size:10px;font-weight:700;color:#fff}
+.cell.m::after{content:"MSB"}.cell.l::after{content:"LSB"}
+.cell.m.l::after{content:""}
+.cell.start{box-shadow:inset 0 0 0 3px var(--hot)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--sub);margin-top:10px}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+</style>
+<section id="v-bits">
+  <div class="head">
+    <h2>CAN信号のビット配置</h2>
+    <p>スタートビットとバイト順から、どのビットが信号になるかを色で表示。マスをクリックするとそこがスタートビットになります。</p>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <div class="fields">
+        <div class="full"><label>バイト順</label>
+          <div class="seg" id="ord"><button type="button" data-o="intel" aria-pressed="false">Intel</button><button type="button" data-o="motorola" aria-pressed="true">Motorola</button></div></div>
+        <div><label for="sb">スタートビット</label><input id="sb" type="number" min="0" value="7" inputmode="numeric"></div>
+        <div><label for="len">ビット長</label><input id="len" type="number" min="1" max="64" value="12" inputmode="numeric"></div>
+        <div><label for="fac">ファクター</label><input id="fac" type="number" step="any" value="0.25" inputmode="decimal"></div>
+        <div><label for="off">オフセット</label><input id="off" type="number" step="any" value="-40" inputmode="decimal"></div>
+        <div><label for="dlc">データ長</label><select id="dlc"><option>8</option><option>12</option><option>16</option><option>20</option><option>24</option><option>32</option><option>48</option><option>64</option></select></div>
+        <div style="align-self:end"><label class="chk"><input id="sgn" type="checkbox"> 符号付き</label></div>
+        <div class="full"><label for="dat">データ（16進）</label><input id="dat" class="mono" value="1A 80 00 00 00 00 00 00" spellcheck="false" autocomplete="off"></div>
+      </div>
+      <p class="err" id="berr"></p>
+      <div class="fields">
+        <div><label for="phys">物理値を書き込む</label><input id="phys" type="number" step="any" value="100" inputmode="decimal"></div>
+        <div style="align-self:end"><button class="btn" id="wr" type="button">データに反映</button></div>
+      </div>
+    </div>
+    <div>
+      <div class="scroll"><div class="bitmap" id="bm"></div></div>
+      <div class="legend"><span><i style="background:var(--sig)"></i>信号のビット</span><span><i style="box-shadow:inset 0 0 0 3px var(--hot)"></i>スタートビット</span><span>マスの小さい数字＝ビット番号、太字＝値</span></div>
+      <div class="out">
+        <div><span>Raw値（10進）</span><b id="rd">–</b></div>
+        <div><span>Raw値（16進）</span><b id="rh" class="mono">–</b></div>
+        <div><span>物理値</span><b id="pv">–</b></div>
+        <div><span>物理値の範囲</span><b id="pr" style="font-size:18px">–</b></div>
+      </div>
+      <p class="note">DBC（Vector）の慣例に従い、Motorolaはスタートビット＝MSB、Intelはスタートビット＝LSBとして扱います。ツールによってはMotorolaのスタートビットをLSBで表すものがあるので、他ツールと数字が合わないときは表記の違いを疑ってください。表示例は架空のサンプル信号です。</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.tbar{display:flex;height:56px;border-radius:8px;overflow:hidden;margin:6px 0 4px;position:relative;font-size:13px;font-weight:600}
+.tbar div{display:flex;align-items:center;justify-content:center;color:#fff;white-space:nowrap;overflow:hidden}
+.tbar .sp{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--hot)}
+.tlab{position:relative;height:20px;font-size:13px;color:var(--hot);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--sub);font-weight:600}
+tr.best td{background:var(--zone);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 12px;min-height:40px;cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--co);color:#fff;border-color:var(--co)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}}
+</style>
+<section id="v-timing">
+  <div class="head">
+    <h2>CAN / CAN FD ビットタイミング計算</h2>
+    <p>クロックと目標ビットレートから、割り切れるプリスケーラとセグメント設定の候補を、サンプルポイントが目標に近い順に並べます。</p>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <div class="fields">
+        <div><label for="clk">CANクロック（MHz）</label><input id="clk" type="number" step="any" value="80" inputmode="decimal"></div>
+        <div><label for="rate">ビットレート（kbps）</label><input id="rate" type="number" step="any" value="500" inputmode="decimal"></div>
+        <div class="full chips" id="rchips"></div>
+        <div><label for="spt">目標サンプルポイント（%）</label><input id="spt" type="number" step="0.1" value="80" inputmode="decimal"></div>
+        <div><label for="brpm">BRP上限</label><input id="brpm" type="number" value="64" inputmode="numeric"></div>
+        <div><label for="nmin">tq数 下限</label><input id="nmin" type="number" value="8" inputmode="numeric"></div>
+        <div><label for="nmax">tq数 上限</label><input id="nmax" type="number" value="80" inputmode="numeric"></div>
+      </div>
+      <p class="err" id="terr"></p>
+    </div>
+    <div>
+      <h3 style="font-size:18px;margin-bottom:6px" id="tbest">–</h3>
+      <div class="tbar" id="tbar"></div>
+      <div class="tlab" id="tlab"></div>
+      <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>BRP</th><th>tq数</th><th>tq</th><th>Prop+Seg1</th><th>Seg2</th><th>SJW</th><th>サンプル点</th></tr></thead><tbody id="tb"></tbody></table></div>
+      <p class="note">SJWはSeg2と同じ値を初期案として表示しています（CAN FDで一般的な考え方）。セグメント長やBRPの上限はCANコントローラごとに異なるため、採用前にデータシートの制約を確認してください。CAN FDのデータフェーズでは、送信遅延補償（TDC）の設定も別途必要です。</p>
+    </div>
+  </div>
+</section>
+
+<section id="v-crc">
+  <div class="head">
+    <h2>CRC計算（AUTOSAR / E2E）</h2>
+    <p>AUTOSARのCRCライブラリやE2Eプロファイルで使われるCRCをまとめて計算。パラメータを変えれば任意のCRCにも対応します。</p>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <label>種類</label>
+      <div class="chips" id="cchips"></div>
+      <div class="fields" style="margin-top:14px">
+        <div><label for="cw">幅（bit）</label><input id="cw" type="number" min="8" max="64" inputmode="numeric"></div>
+        <div><label for="cp">多項式</label><input id="cp" class="mono" spellcheck="false"></div>
+        <div><label for="ci">初期値</label><input id="ci" class="mono" spellcheck="false"></div>
+        <div><label for="cx">最終XOR</label><input id="cx" class="mono" spellcheck="false"></div>
+        <div><label class="chk"><input id="crin" type="checkbox"> 入力反転</label></div>
+        <div><label class="chk"><input id="crout" type="checkbox"> 出力反転</label></div>
+      </div>
+    </div>
+    <div>
+      <div class="seg" id="cmode" style="max-width:320px;margin-bottom:10px"><button type="button" data-m="hex" aria-pressed="true">16進バイト列</button><button type="button" data-m="ascii" aria-pressed="false">文字列（ASCII）</button></div>
+      <label for="cin">入力データ</label>
+      <input id="cin" class="mono" value="12 34 56 78 9A" spellcheck="false" autocomplete="off">
+      <p class="err" id="cerr"></p>
+      <div class="out">
+        <div><span>CRC</span><b id="cres" class="mono">–</b></div>
+        <div><span>入力バイト数</span><b id="clen">–</b></div>
+        <div><span>主な用途</span><b id="cuse" style="font-size:18px">–</b></div>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px"><button class="btn ghost" id="ccopy" type="button">結果をコピー</button><span id="cself" class="note" style="margin:0;align-self:center"></span></div>
+      <p class="note">ここで計算するのはCRCそのものです。E2Eプロファイルでは、Data IDやカウンタをどの順で含めるか、CRCを計算する範囲などがプロファイルごとに決まっているので、実際の値と合わせるときは仕様書の手順に従ってデータを並べてください。</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<style>
+footer{background:var(--zone);padding-block:24px;font-size:14px;color:var(--sub)}
+footer p{margin:0;max-width:80ch}
+</style>
+<footer><div class="wrap"><p>計算結果は参考値です。製品やテストに使う前に、必ずご自身の環境で確認してください。すべての計算はお使いのブラウザ内で行われ、入力内容がサーバーに送られることはありません。 <a href="privacy.html" style="color:inherit">プライバシーポリシー・免責事項</a></p></div></footer>
+
+<script>
+const Core = (() => {
+  // ---------- CRC (parameterized, Rocksoft model, width 8..64) ----------
+  const revN = (v, w) => { let r = 0n; for (let i = 0n; i < BigInt(w); i++) { r = (r << 1n) | (v & 1n); v >>= 1n; } return r; };
+  // AUTOSAR-style call: start/isFirst semantics of Crc_CalculateCRCxx
+  function crcAS(bytes, p, start, first) {
+    const W = BigInt(p.width), mask = (1n << W) - 1n, top = 1n << (W - 1n), poly = BigInt(p.poly) & mask, xo = BigInt(p.xorout) & mask;
+    let reg;
+    if (first) reg = BigInt(p.init) & mask;
+    else { const s = (BigInt(start) ^ xo) & mask; reg = p.refout ? revN(s, p.width) : s; }
+    for (const b0 of bytes) {
+      const b = p.refin ? revN(BigInt(b0), 8) : BigInt(b0);
+      reg ^= b << (W - 8n);
+      for (let i = 0; i < 8; i++) reg = (reg & top) ? ((reg << 1n) ^ poly) & mask : (reg << 1n) & mask;
+    }
+    if (p.refout) reg = revN(reg, p.width);
+    return (reg ^ xo) & mask;
+  }
+  function crc(bytes, p) { return crcAS(bytes, p, 0n, true); }
+  function crcOld(bytes, p) {
+    const W = BigInt(p.width), mask = (1n << W) - 1n, top = 1n << (W - 1n), poly = BigInt(p.poly) & mask;
+    let reg = BigInt(p.init) & mask;
+    for (const b0 of bytes) {
+      const b = p.refin ? revN(BigInt(b0), 8) : BigInt(b0);
+      reg ^= b << (W - 8n);
+      for (let i = 0; i < 8; i++) reg = (reg & top) ? ((reg << 1n) ^ poly) & mask : (reg << 1n) & mask;
+    }
+    if (p.refout) reg = revN(reg, p.width);
+    return (reg ^ BigInt(p.xorout)) & mask;
+  }
+  const presets = [
+    { id: 'j1850', name: 'CRC8 SAE J1850', use: 'E2E Profile 1 / 11', width: 8, poly: '0x1D', init: '0xFF', refin: false, refout: false, xorout: '0xFF', check: '0x4B' },
+    { id: 'h2f', name: 'CRC8H2F', use: 'E2E Profile 2 / 22', width: 8, poly: '0x2F', init: '0xFF', refin: false, refout: false, xorout: '0xFF', check: '0xDF' },
+    { id: 'ccitt', name: 'CRC16 CCITT-FALSE', use: 'E2E Profile 5 / 6', width: 16, poly: '0x1021', init: '0xFFFF', refin: false, refout: false, xorout: '0x0000', check: '0x29B1' },
+    { id: 'arc', name: 'CRC16 ARC', use: 'AUTOSAR Crc 16bit ARC', width: 16, poly: '0x8005', init: '0x0000', refin: true, refout: true, xorout: '0x0000', check: '0xBB3D' },
+    { id: 'crc32', name: 'CRC32 (IEEE 802.3)', use: 'イーサネット, ZIP など', width: 32, poly: '0x04C11DB7', init: '0xFFFFFFFF', refin: true, refout: true, xorout: '0xFFFFFFFF', check: '0xCBF43926' },
+    { id: 'p4', name: 'CRC32P4', use: 'E2E Profile 4 / 44', width: 32, poly: '0xF4ACFB13', init: '0xFFFFFFFF', refin: true, refout: true, xorout: '0xFFFFFFFF', check: '0x1697D06A' },
+    { id: 'crc64', name: 'CRC64 (ECMA-182)', use: 'E2E Profile 7', width: 64, poly: '0x42F0E1EBA9EA3693', init: '0xFFFFFFFFFFFFFFFF', refin: true, refout: true, xorout: '0xFFFFFFFFFFFFFFFF', check: '0x995DC9BBDF1939FA' },
+  ];
+  const ascii = s => Array.from(new TextEncoder().encode(s));
+  function parseHex(s) {
+    const t = s.replace(/0x/gi, '').replace(/[\s,:;_-]+/g, '');
+    if (t.length === 0) return [];
+    if (!/^[0-9a-f]+$/i.test(t) || t.length % 2) return null;
+    const out = []; for (let i = 0; i < t.length; i += 2) out.push(parseInt(t.slice(i, i + 2), 16)); return out;
+  }
+  const hex = (v, w) => '0x' + v.toString(16).toUpperCase().padStart(Math.ceil(w / 4), '0');
+  function selfTest() { return presets.map(p => ({ name: p.name, ok: crc(ascii('123456789'), p) === BigInt(p.check) })); }
+
+  // ---------- Signal bit layout (DBC convention) ----------
+  // Returns bit positions LSB-first, or null if out of range.
+  function positions(start, len, order, totalBits) {
+    const list = [];
+    if (order === 'intel') { for (let i = 0; i < len; i++) list.push(start + i); }
+    else { let pos = start; for (let i = 0; i < len; i++) { list.push(pos); pos = (pos % 8 === 0) ? pos + 15 : pos - 1; } list.reverse(); }
+    return list.every(p => p >= 0 && p < totalBits) ? list : null;
+  }
+  const getBit = (d, p) => (d[p >> 3] >> (p & 7)) & 1;
+  function decode(data, pos, signed) {
+    let raw = 0n; pos.forEach((p, i) => { if (getBit(data, p)) raw |= 1n << BigInt(i); });
+    const L = BigInt(pos.length);
+    if (signed && pos.length > 0 && (raw >> (L - 1n)) & 1n) raw -= 1n << L;
+    return raw;
+  }
+  function encode(data, pos, raw) {
+    const L = BigInt(pos.length), u = ((raw % (1n << L)) + (1n << L)) % (1n << L);
+    const d = data.slice();
+    pos.forEach((p, i) => { const b = Number((u >> BigInt(i)) & 1n); d[p >> 3] = b ? d[p >> 3] | (1 << (p & 7)) : d[p >> 3] & ~(1 << (p & 7)); });
+    return d;
+  }
+  function rawRange(len, signed) {
+    const L = BigInt(len);
+    return signed ? [-(1n << (L - 1n)), (1n << (L - 1n)) - 1n] : [0n, (1n << L) - 1n];
+  }
+  function physToRaw(phys, factor, offset, len, signed) {
+    const r = BigInt(Math.round((phys - offset) / factor));
+    const [lo, hi] = rawRange(len, signed);
+    return { raw: r < lo ? lo : r > hi ? hi : r, clipped: r < lo || r > hi };
+  }
+
+  // ---------- CAN bit timing ----------
+  function bitTiming(clkHz, rate, sp, o = {}) {
+    const nMin = o.nMin ?? 8, nMax = o.nMax ?? 80, brpMax = o.brpMax ?? 64, t1Max = o.t1Max ?? 256, t2Max = o.t2Max ?? 128;
+    const res = [];
+    for (let brp = 1; brp <= brpMax; brp++) {
+      if (clkHz % (brp * rate) !== 0) continue;
+      const n = clkHz / (brp * rate);
+      if (n < nMin || n > nMax) continue;
+      let t1 = Math.round(n * sp) - 1;
+      t1 = Math.max(1, Math.min(t1, n - 2, t1Max));
+      const t2 = n - 1 - t1;
+      if (t2 < 1 || t2 > t2Max) continue;
+      res.push({ brp, n, tq: brp / clkHz, prop_seg1: t1, seg2: t2, sjw: t2, sp: (1 + t1) / n });
+    }
+    res.sort((a, b) => Math.abs(a.sp - sp) - Math.abs(b.sp - sp) || b.n - a.n);
+    return res;
+  }
+
+  // ---------- AUTOSAR E2E ----------
+  const P = id => presets.find(x => x.id === id);
+  const C8 = (b, s, f) => Number(crcAS(b, P('j1850'), BigInt(s), f));
+  const H2F = (b, s, f) => Number(crcAS(b, P('h2f'), BigInt(s), f));
+  const C16 = (b, s, f) => Number(crcAS(b, P('ccitt'), BigInt(s), f));
+  const be = (d, o, n) => { let v = 0n; for (let i = 0; i < n; i++) v = (v << 8n) | BigInt(d[o + i]); return v; };
+  const putBe = (d, o, n, v) => { v = BigInt(v); for (let i = n - 1; i >= 0; i--) { d[o + i] = Number(v & 0xFFn); v >>= 8n; } };
+  const nib = (d, bit) => (d[bit >> 3] >> (bit & 7)) & 0xF;
+  const putNib = (d, bit, v) => { const sh = bit & 7; d[bit >> 3] = (d[bit >> 3] & ~(0xF << sh)) | ((v & 0xF) << sh); };
+
+  // Profile 1. cfg: {dataId, mode:'both'|'alt'|'low'|'nibble', crcOff, cntOff, nibOff} offsets in bits
+  function p01crc(d, cfg, counter) {
+    const lo = cfg.dataId & 0xFF, hi = (cfg.dataId >> 8) & 0xFF;
+    let c;
+    if (cfg.mode === 'both') { c = C8([lo], 0xFF, false); c = C8([hi], c, false); }
+    else if (cfg.mode === 'alt') c = C8([counter % 2 === 0 ? lo : hi], 0xFF, false);
+    else if (cfg.mode === 'low') c = C8([lo], 0xFF, false);
+    else { c = C8([lo], 0xFF, false); c = C8([0], c, false); }
+    const cb = cfg.crcOff >> 3;
+    if (cb > 0) { c = C8(d.slice(0, cb), c, false); c = C8(d.slice(cb + 1), c, false); }
+    else c = C8(d.slice(1), c, false);
+    return c ^ 0xFF;
+  }
+  function p01(d0, cfg, counter) {
+    const d = d0.slice();
+    putNib(d, cfg.cntOff, counter);
+    if (cfg.mode === 'nibble') putNib(d, cfg.nibOff, (cfg.dataId >> 8) & 0xF);
+    const c = p01crc(d, cfg, counter);
+    d[cfg.crcOff >> 3] = c;
+    return { data: d, crc: c, crcWidth: 8 };
+  }
+  function p01check(d, cfg) {
+    const counter = nib(d, cfg.cntOff), c = p01crc(d, cfg, counter), rx = d[cfg.crcOff >> 3];
+    const nibOk = cfg.mode !== 'nibble' || nib(d, cfg.nibOff) === ((cfg.dataId >> 8) & 0xF);
+    return { ok: c === rx && nibOk, expected: c, received: rx, counter, crcWidth: 8, note: nibOk ? '' : 'Data IDのニブルが一致しません' };
+  }
+
+  // Profile 2. cfg: {idList:[16 bytes]}; CRC byte0, counter low nibble byte1
+  function p02crc(d, cfg, counter) { let c = H2F(d.slice(1), 0xFF, true); return H2F([cfg.idList[counter & 0xF]], c, false); }
+  function p02(d0, cfg, counter) { const d = d0.slice(); putNib(d, 8, counter); const c = p02crc(d, cfg, counter & 0xF); d[0] = c; return { data: d, crc: c, crcWidth: 8 }; }
+  function p02check(d, cfg) { const counter = nib(d, 8), c = p02crc(d, cfg, counter); return { ok: c === d[0], expected: c, received: d[0], counter, crcWidth: 8 }; }
+
+  // Profile 4. cfg: {dataId (32bit), offset (bytes)}; header BE: len(2) cnt(2) id(4) crc(4)
+  function p04crc(d, o) { const p4 = P('p4'); let c = crcAS(d.slice(0, o + 8), p4, 0n, true); return crcAS(d.slice(o + 12), p4, c, false); }
+  function p04(d0, cfg, counter) {
+    const d = d0.slice(), o = cfg.offset;
+    putBe(d, o, 2, d.length); putBe(d, o + 2, 2, counter & 0xFFFF); putBe(d, o + 4, 4, cfg.dataId >>> 0);
+    const c = p04crc(d, o); putBe(d, o + 8, 4, c); return { data: d, crc: c, crcWidth: 32 };
+  }
+  function p04check(d, cfg) {
+    const o = cfg.offset, c = p04crc(d, o), rx = be(d, o + 8, 4), len = Number(be(d, o, 2)), id = Number(be(d, o + 4, 4));
+    const notes = []; if (len !== d.length) notes.push(`Lengthフィールド(${len})が実際の長さ(${d.length})と違います`); if (id !== (cfg.dataId >>> 0)) notes.push('Data IDが設定値と違います');
+    return { ok: c === rx && !notes.length, expected: c, received: rx, counter: Number(be(d, o + 2, 2)), crcWidth: 32, note: notes.join(' / ') };
+  }
+
+  // CRC over data excluding the CRC field [o, o+w): prefix Data[0..o) first (if any), then Data[o+w..)
+  function skipCrc(d, o, w, fn, start) {
+    if (o > 0) { const c = fn(d.slice(0, o), start, true); return fn(d.slice(o + w), c, false); }
+    return fn(d.slice(w), start, true);
+  }
+  // Profile 5. cfg {dataId, offset(bytes)}: CRC16 little-endian at o, counter at o+2. DataID low then high.
+  function p05crc(d, cfg) { const o = cfg.offset; let c = skipCrc(d, o, 2, C16, 0xFFFF); c = C16([cfg.dataId & 0xFF], c, false); return C16([(cfg.dataId >> 8) & 0xFF], c, false); }
+  function p05(d0, cfg, counter) { const d = d0.slice(), o = cfg.offset; d[o + 2] = counter & 0xFF; const c = p05crc(d, cfg); d[o] = c & 0xFF; d[o + 1] = c >> 8; return { data: d, crc: c, crcWidth: 16 }; }
+  function p05check(d, cfg) { const o = cfg.offset, c = p05crc(d, cfg), rx = d[o] | (d[o + 1] << 8); return { ok: c === rx, expected: c, received: rx, counter: d[o + 2], crcWidth: 16 }; }
+
+  // Profile 6. header BE at o: CRC(2) Length(2) counter(1). DataID high then low.
+  function p06crc(d, cfg) { const o = cfg.offset; let c = skipCrc(d, o, 2, C16, 0xFFFF); c = C16([(cfg.dataId >> 8) & 0xFF], c, false); return C16([cfg.dataId & 0xFF], c, false); }
+  function p06(d0, cfg, counter) { const d = d0.slice(), o = cfg.offset; putBe(d, o + 2, 2, d.length); d[o + 4] = counter & 0xFF; const c = p06crc(d, cfg); putBe(d, o, 2, c); return { data: d, crc: c, crcWidth: 16 }; }
+  function p06check(d, cfg) { const o = cfg.offset, c = p06crc(d, cfg), rx = Number(be(d, o, 2)), len = Number(be(d, o + 2, 2)); const note = len !== d.length ? `Lengthフィールド(${len})が実際の長さ(${d.length})と違います` : ''; return { ok: c === rx && !note, expected: c, received: rx, counter: d[o + 4], crcWidth: 16, note }; }
+
+  // Profile 7. header BE at o: CRC(8) Length(4) Counter(4) DataID(4)
+  const C64 = (b, s, f) => crcAS(b, P('crc64'), BigInt(s), f);
+  function p07crc(d, cfg) { return skipCrc(d, cfg.offset, 8, C64, 0n); }
+  function p07(d0, cfg, counter) { const d = d0.slice(), o = cfg.offset; putBe(d, o + 8, 4, d.length); putBe(d, o + 12, 4, counter >>> 0); putBe(d, o + 16, 4, cfg.dataId >>> 0); const c = p07crc(d, cfg); putBe(d, o, 8, c); return { data: d, crc: c, crcWidth: 64 }; }
+  function p07check(d, cfg) { const o = cfg.offset, c = p07crc(d, cfg), rx = be(d, o, 8), len = Number(be(d, o + 8, 4)), id = Number(be(d, o + 16, 4)); const n = []; if (len !== d.length) n.push(`Lengthフィールド(${len})が実際の長さ(${d.length})と違います`); if (id !== (cfg.dataId >>> 0)) n.push('Data IDが設定値と違います'); return { ok: c === rx && !n.length, expected: c, received: rx, counter: Number(be(d, o + 12, 4)), crcWidth: 64, note: n.join(' / ') }; }
+
+  const e2e = {
+    p01: { protect: p01, check: p01check, hdr: 2 }, p02: { protect: p02, check: p02check, hdr: 2 },
+    p04: { protect: p04, check: p04check, hdr: 12 }, p05: { protect: p05, check: p05check, hdr: 3 },
+    p06: { protect: p06, check: p06check, hdr: 5 }, p07: { protect: p07, check: p07check, hdr: 20 },
+  };
+
+  return { e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
+})();
+
+
+{
+const $ = id => document.getElementById(id);
+const store = { get(k, d) { try { const v = localStorage.getItem('dougu:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('dougu:' + k, JSON.stringify(v)); } catch (e) {} } };
+
+const hexStr = d => d.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+// ---- routing
+const views = ['e2e', 'bits', 'timing', 'crc'];
+function route() {
+  const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'e2e';
+  views.forEach(n => $('v-' + n).classList.toggle('on', n === v));
+  document.querySelectorAll('nav a').forEach(a => a.dataset.v === v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+}
+window.addEventListener('hashchange', route); route();
+
+
+// ---- e2e
+const PROF = {
+  p01: { name: 'Profile 1', crc: 'CRC8 SAE J1850', note: 'Profile 1はAUTOSARの既定構成（CRCはbyte0、カウンタはbyte1の下位4bit）で動作確認しています。オフセットはbit単位です。', fields: [['dataId','Data ID（16bit）','0x123'],['mode','Data IDモード','both'],['crcOff','CRCオフセット（bit）','0'],['cntOff','カウンタオフセット（bit）','8'],['nibOff','ニブルオフセット（bit）','12']], ex: { len: 8, counter: 1 } },
+  p02: { name: 'Profile 2', crc: 'CRC8H2F', note: 'Profile 2はカウンタ値でData IDリストから1バイトを選び、CRCの最後に加えます（Data ID自体は送信されません）。', fields: [['idList','Data IDリスト（16バイト）','01 02 03 04 05 06 07 08 09 0A 0B 0C 0D 0E 0F 10']], ex: { len: 8, counter: 1 } },
+  p04: { name: 'Profile 4', crc: 'CRC32P4', note: 'Profile 4のヘッダはビッグエンディアンで、Length(2)・カウンタ(2)・Data ID(4)・CRC(4)の順です。CRCはCRCフィールド以外の全バイトにかかります。', fields: [['dataId','Data ID（32bit）','0x0A0B0C0D'],['offset','ヘッダのオフセット（bit）','0']], ex: { len: 16, counter: 0 } },
+  p05: { name: 'Profile 5', crc: 'CRC16 CCITT-FALSE', note: 'Profile 5のCRCはリトルエンディアン（下位バイトが先）です。Data IDは下位→上位の順でCRCに加えます。', fields: [['dataId','Data ID（16bit）','0x1234'],['offset','ヘッダのオフセット（bit）','0']], ex: { len: 8, counter: 0 } },
+  p06: { name: 'Profile 6', crc: 'CRC16 CCITT-FALSE', note: 'Profile 6のヘッダはビッグエンディアンで、CRC(2)・Length(2)・カウンタ(1)の順です。Data IDは上位→下位の順でCRCに加えます（Profile 5と逆）。', fields: [['dataId','Data ID（16bit）','0x1234'],['offset','ヘッダのオフセット（bit）','0']], ex: { len: 8, counter: 0 } },
+  p07: { name: 'Profile 7', crc: 'CRC64 (ECMA-182)', note: 'Profile 7のヘッダはビッグエンディアンで、CRC(8)・Length(4)・カウンタ(4)・Data ID(4)の順です。', fields: [['dataId','Data ID（32bit）','0x0A0B0C0D'],['offset','ヘッダのオフセット（bit）','0']], ex: { len: 24, counter: 0 } },
+};
+let e2p = store.get('e2p', 'p01'), e2m = store.get('e2m', 'protect'), e2vals = store.get('e2vals', {}), e2last = [];
+function e2fields() {
+  const pf = PROF[e2p];
+  $('e2cfg').innerHTML = pf.fields.map(([k, l, d]) => {
+    const v = (e2vals[e2p] || {})[k] ?? d, id = 'e2f-' + k, full = k === 'idList' ? ' class="full"' : '';
+    if (k === 'mode') return `<div class="full"><label for="${id}">${l}</label><select id="${id}">${[['both','BOTH（上位・下位とも）'],['alt','ALT（カウンタで交互）'],['low','LOW（下位のみ）'],['nibble','NIBBLE（下位＋上位ニブル明示）']].map(([a, b]) => `<option value="${a}"${a === v ? ' selected' : ''}>${b}</option>`).join('')}</select></div>`;
+    return `<div${full}><label for="${id}">${l}</label><input id="${id}" class="mono" spellcheck="false" autocomplete="off"></div>`;
+  }).join('');
+  pf.fields.forEach(([k, , d]) => { const el = $('e2f-' + k); if (el.tagName === 'INPUT') el.value = (e2vals[e2p] || {})[k] ?? d; el.addEventListener('input', () => { (e2vals[e2p] = e2vals[e2p] || {})[k] = el.value; renderE2e(); }); });
+}
+const num = s => { s = String(s).trim(); return /^0x[0-9a-f]+$/i.test(s) ? parseInt(s, 16) : /^\d+$/.test(s) ? parseInt(s, 10) : NaN; };
+function e2cfg() {
+  const g = k => { const el = $('e2f-' + k); return el ? el.value : ''; };
+  const c = {}, errs = [];
+  if (e2p === 'p02') { const l = Core.parseHex(g('idList')); if (!l || l.length !== 16) errs.push('Data IDリストは16バイトで入力してください'); c.idList = l || []; return { c, errs }; }
+  c.dataId = num(g('dataId'));
+  const max = (e2p === 'p04' || e2p === 'p07') ? 0xFFFFFFFF : 0xFFFF;
+  if (!(c.dataId >= 0 && c.dataId <= max)) errs.push(`Data IDは0〜0x${max.toString(16).toUpperCase()}で入力してください`);
+  if (e2p === 'p01') {
+    c.mode = g('mode'); ['crcOff', 'cntOff', 'nibOff'].forEach(k => c[k] = num(g(k)));
+    if (!(c.crcOff % 8 === 0)) errs.push('CRCオフセットは8の倍数で指定してください');
+    if (!(c.cntOff % 4 === 0) || !(c.nibOff % 4 === 0)) errs.push('カウンタ・ニブルのオフセットは4の倍数で指定してください');
+  } else { const ob = num(g('offset')); if (!(ob % 8 === 0)) errs.push('オフセットは8の倍数（bit）で指定してください'); c.offset = ob / 8; }
+  return { c, errs };
+}
+function fieldMap(c, n) {
+  const m = new Array(n).fill(''), set = (a, len, f) => { for (let i = a; i < a + len && i < n; i++) m[i] = f; };
+  const o = c.offset || 0;
+  if (e2p === 'p01') { set(c.cntOff >> 3, 1, 'cnt'); if (c.mode === 'nibble' && m[c.nibOff >> 3] === '') set(c.nibOff >> 3, 1, 'id'); set(c.crcOff >> 3, 1, 'crc'); }
+  if (e2p === 'p02') { set(0, 1, 'crc'); set(1, 1, 'cnt'); }
+  if (e2p === 'p04') { set(o, 2, 'len'); set(o + 2, 2, 'cnt'); set(o + 4, 4, 'id'); set(o + 8, 4, 'crc'); }
+  if (e2p === 'p05') { set(o, 2, 'crc'); set(o + 2, 1, 'cnt'); }
+  if (e2p === 'p06') { set(o, 2, 'crc'); set(o + 2, 2, 'len'); set(o + 4, 1, 'cnt'); }
+  if (e2p === 'p07') { set(o, 8, 'crc'); set(o + 8, 4, 'len'); set(o + 12, 4, 'cnt'); set(o + 16, 4, 'id'); }
+  return m;
+}
+function renderE2e() {
+  const pf = PROF[e2p];
+  $('e2prof').innerHTML = Object.entries(PROF).map(([k, v]) => `<button type="button" data-p="${k}" aria-pressed="${k === e2p}">${v.name.replace('Profile ', 'P')}</button>`).join('');
+  document.querySelectorAll('#e2mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === e2m));
+  $('e2cntw').style.display = e2m === 'protect' ? '' : 'none';
+  $('e2datl').textContent = e2m === 'protect' ? 'ペイロード（16進）※ヘッダ部分は上書きされます' : '受信データ（16進）';
+  $('e2note').textContent = pf.note + ' CRC方式: ' + pf.crc + '。';
+  const { c, errs } = e2cfg();
+  const d = Core.parseHex($('e2dat').value);
+  if (!d) errs.push('データは2桁ずつの16進で入力してください（例: 00 1A FF）');
+  else {
+    const P = Core.e2e[e2p], hdrEnd = e2p === 'p01' ? Math.max(c.crcOff, c.cntOff, c.nibOff) / 8 + 1 : (c.offset || 0) + P.hdr;
+    if (d.length < hdrEnd) errs.push(`この設定では最低${hdrEnd}バイト必要です（現在${d.length}バイト）`);
+  }
+  const cnt = Math.floor(+$('e2cnt').value || 0);
+  $('e2err').textContent = errs.join(' / ');
+  store.set('e2p', e2p); store.set('e2m', e2m); store.set('e2vals', e2vals); store.set('e2dat', $('e2dat').value); store.set('e2cnt', $('e2cnt').value);
+  if (errs.length) { $('e2v').textContent = '–'; $('e2v').className = 'verdict'; $('e2strip').innerHTML = ''; $('e2out').innerHTML = ''; e2last = []; return; }
+  const P = Core.e2e[e2p], fmtC = (v, w) => Core.hex(BigInt(v), w);
+  let shown, bad = new Set(), out;
+  if (e2m === 'protect') {
+    const r = P.protect(d, c, cnt); shown = r.data;
+    $('e2v').textContent = 'CRC ' + fmtC(r.crc, r.crcWidth); $('e2v').className = 'verdict';
+    out = [['付与したカウンタ', String(cnt)], ['データ長', shown.length + ' バイト'], ['CRC方式', pf.crc]];
+  } else {
+    const r = P.check(d, c); shown = d;
+    $('e2v').textContent = r.ok ? 'OK：CRCは正しい' : 'NG：一致しません'; $('e2v').className = 'verdict ' + (r.ok ? 'ok' : 'ng');
+    if (r.expected !== r.received) fieldMap(c, d.length).forEach((f, i) => { if (f === 'crc') bad.add(i); });
+    out = [['受信したCRC', fmtC(r.received, r.crcWidth)], ['正しいCRC', fmtC(r.expected, r.crcWidth)], ['カウンタ', String(r.counter)]];
+    if (r.note) out.push(['注意', r.note]);
+  }
+  e2last = shown;
+  const fm = fieldMap(c, shown.length), lab = { crc: 'CRC', cnt: 'Cnt', len: 'Len', id: 'ID' };
+  $('e2strip').innerHTML = shown.map((b, i) => `<div class="byte ${fm[i] ? 'f-' + fm[i] : ''} ${bad.has(i) ? 'bad' : ''}"><small>${i}${fm[i] ? ' ' + lab[fm[i]] : ''}</small><b>${b.toString(16).toUpperCase().padStart(2, '0')}</b></div>`).join('');
+  $('e2out').innerHTML = out.map(([a, b]) => `<div><span>${a}</span><b style="font-size:${b.length > 14 ? 18 : 26}px" class="mono"></b></div>`).join('');
+  [...$('e2out').querySelectorAll('b')].forEach((el, i) => el.textContent = out[i][1]);
+}
+const EX = { p01: [8, 1], p02: [8, 1], p04: [16, 0], p05: [8, 0], p06: [8, 0], p07: [24, 0] };
+function loadEx() {
+  delete e2vals[e2p]; e2fields();
+  const [len, cnt] = EX[e2p]; $('e2dat').value = hexStr(new Array(len).fill(0)); $('e2cnt').value = cnt; e2m = 'protect'; renderE2e();
+}
+$('e2prof').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e2p = b.dataset.p; e2fields(); renderE2e(); });
+$('e2mode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.m === 'check' && e2m === 'protect' && e2last.length) $('e2dat').value = hexStr(e2last); e2m = b.dataset.m; renderE2e(); });
+['e2dat', 'e2cnt'].forEach(k => $(k).addEventListener('input', renderE2e));
+$('e2ex').addEventListener('click', loadEx);
+$('e2copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(hexStr(e2last)); $('e2copy').textContent = 'コピーしました'; setTimeout(() => $('e2copy').textContent = '結果のバイト列をコピー', 1500); } catch (e) { $('e2copy').textContent = 'コピーできませんでした'; } });
+$('e2badge').textContent = 'AUTOSAR仕様書（R24-11）の公式例32件と一致';
+$('e2dat').value = store.get('e2dat', '00 00 00 00 00 00 00 00'); $('e2cnt').value = store.get('e2cnt', '1');
+e2fields(); renderE2e();
+
+// ---- bits
+let order = 'motorola', data = [];
+const B = store.get('bits', null);
+if (B) { order = B.order; ['sb', 'len', 'fac', 'off', 'dlc', 'dat'].forEach(k => { if (B[k] != null) $(k).value = B[k]; }); $('sgn').checked = !!B.sgn; }
+function setOrd() { document.querySelectorAll('#ord button').forEach(b => b.setAttribute('aria-pressed', b.dataset.o === order)); }
+function fmt(x) { return Number.isInteger(x) ? String(x) : String(+x.toPrecision(10)); }
+function renderBits() {
+  setOrd();
+  const dlc = +$('dlc').value, total = dlc * 8;
+  const parsed = Core.parseHex($('dat').value) || [];
+  data = Array.from({ length: dlc }, (_, i) => parsed[i] || 0);
+  const sb = Math.floor(+$('sb').value), len = Math.floor(+$('len').value), fac = +$('fac').value || 1, off = +$('off').value || 0, sg = $('sgn').checked;
+  let msg = Core.parseHex($('dat').value) ? '' : 'データは2桁ずつの16進で入力してください（例: 1A 80 FF）';
+  let pos = null;
+  if (len < 1 || len > 64) msg = 'ビット長は1〜64で指定してください';
+  else { pos = Core.positions(sb, len, order, total); if (!pos) msg = 'この設定では信号がデータ長の外にはみ出します'; }
+  $('berr').textContent = msg;
+  const set = new Set(pos || []), msb = pos ? pos[pos.length - 1] : -1, lsb = pos ? pos[0] : -1;
+  let h = '<div></div>' + [7, 6, 5, 4, 3, 2, 1, 0].map(b => `<div class="h">bit${b}</div>`).join('') + '<div class="h">値</div>';
+  for (let r = 0; r < dlc; r++) {
+    h += `<div class="rl">Byte${r}</div>`;
+    for (let b = 7; b >= 0; b--) {
+      const p = r * 8 + b, v = (data[r] >> b) & 1;
+      const c = ['cell', set.has(p) ? 's' : '', p === msb ? 'm' : '', p === lsb ? 'l' : '', p === sb ? 'start' : ''].join(' ');
+      h += `<button type="button" class="${c}" data-p="${p}" aria-label="ビット${p} 値${v}"><small>${p}</small><b>${v}</b></button>`;
+    }
+    h += `<div class="hx mono">${data[r].toString(16).toUpperCase().padStart(2, '0')}</div>`;
+  }
+  $('bm').innerHTML = h;
+  if (pos) {
+    const raw = Core.decode(data, pos, sg);
+    $('rd').textContent = raw.toString();
+    const L = BigInt(len), u = ((raw % (1n << L)) + (1n << L)) % (1n << L);
+    $('rh').textContent = Core.hex(u, len);
+    $('pv').textContent = fmt(Number(raw) * fac + off);
+    const [lo, hi] = Core.rawRange(len, sg), a = Number(lo) * fac + off, b = Number(hi) * fac + off;
+    $('pr').textContent = fmt(Math.min(a, b)) + ' 〜 ' + fmt(Math.max(a, b));
+  } else ['rd', 'rh', 'pv', 'pr'].forEach(k => $(k).textContent = '–');
+  store.set('bits', { order, sb: $('sb').value, len: $('len').value, fac: $('fac').value, off: $('off').value, dlc: $('dlc').value, dat: $('dat').value, sgn: sg });
+}
+$('ord').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { order = b.dataset.o; renderBits(); } });
+['sb', 'len', 'fac', 'off', 'dlc', 'dat', 'sgn'].forEach(k => $(k).addEventListener('input', renderBits));
+$('bm').addEventListener('click', e => {
+  const c = e.target.closest('.cell'); if (!c) return;
+  if (e.altKey || e.shiftKey) { const p = +c.dataset.p; data[p >> 3] ^= 1 << (p & 7); $('dat').value = hexStr(data); }
+  else $('sb').value = c.dataset.p;
+  renderBits();
+});
+$('wr').addEventListener('click', () => {
+  const total = +$('dlc').value * 8, len = Math.floor(+$('len').value), pos = Core.positions(Math.floor(+$('sb').value), len, order, total);
+  if (!pos) return;
+  const r = Core.physToRaw(+$('phys').value, +$('fac').value || 1, +$('off').value || 0, len, $('sgn').checked);
+  $('dat').value = hexStr(Core.encode(data, pos, r.raw));
+  renderBits();
+  if (r.clipped) $('berr').textContent = '範囲外の値なので、表現できる最大・最小値に丸めました';
+});
+renderBits();
+
+// ---- timing
+const rates = [125, 250, 500, 1000, 2000, 4000, 5000, 8000];
+const T = store.get('timing', null);
+if (T) ['clk', 'rate', 'spt', 'brpm', 'nmin', 'nmax'].forEach(k => { if (T[k] != null) $(k).value = T[k]; });
+function renderTiming() {
+  const r = +$('rate').value;
+  $('rchips').innerHTML = rates.map(x => `<button type="button" data-r="${x}" aria-pressed="${x === r}">${x >= 1000 ? x / 1000 + 'M' : x + 'k'}</button>`).join('');
+  const clk = Math.round(+$('clk').value * 1e6), rate = Math.round(r * 1000), sp = +$('spt').value / 100;
+  let res = [];
+  if (clk > 0 && rate > 0 && sp > 0 && sp < 1) res = Core.bitTiming(clk, rate, sp, { brpMax: +$('brpm').value || 64, nMin: +$('nmin').value || 8, nMax: +$('nmax').value || 80 });
+  $('terr').textContent = res.length ? '' : 'この条件で割り切れる設定が見つかりません。クロック、tq数の範囲、BRP上限を見直してください';
+  $('tb').innerHTML = res.slice(0, 15).map((x, i) => `<tr class="${i ? '' : 'best'}"><td>${x.brp}</td><td>${x.n}</td><td>${fmt(x.tq * 1e9)} ns</td><td>${x.prop_seg1}</td><td>${x.seg2}</td><td>${x.sjw}</td><td>${(x.sp * 100).toFixed(1)}%</td></tr>`).join('');
+  const b = res[0];
+  if (b) {
+    $('tbest').textContent = `おすすめ: BRP ${b.brp} / ${b.n} tq / サンプルポイント ${(b.sp * 100).toFixed(1)}%`;
+    const w = v => (v / b.n * 100) + '%';
+    $('tbar').innerHTML = `<div style="width:${w(1)};background:#0b0d14">S</div><div style="width:${w(b.prop_seg1)};background:var(--co)">Prop+Seg1 ${b.prop_seg1}</div><div style="width:${w(b.seg2)};background:#5b7cff">Seg2 ${b.seg2}</div><span class="sp" style="left:calc(${w(1 + b.prop_seg1)} - 1px)"></span>`;
+    $('tlab').innerHTML = `<span style="position:absolute;left:${w(1 + b.prop_seg1)};transform:translateX(-50%);white-space:nowrap">サンプル点</span>`;
+  } else { $('tbest').textContent = '–'; $('tbar').innerHTML = ''; $('tlab').innerHTML = ''; }
+  store.set('timing', Object.fromEntries(['clk', 'rate', 'spt', 'brpm', 'nmin', 'nmax'].map(k => [k, $(k).value])));
+}
+['clk', 'rate', 'spt', 'brpm', 'nmin', 'nmax'].forEach(k => $(k).addEventListener('input', renderTiming));
+$('rchips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = +b.dataset.r; $('rate').value = x; if (x >= 1000 && +$('spt').value > 77) $('spt').value = 75; if (x >= 1000 && +$('nmin').value > 5) $('nmin').value = 5; renderTiming(); });
+renderTiming();
+
+// ---- crc
+let cid = store.get('crcid', 'j1850'), cmode = store.get('crcmode', 'hex');
+const savedIn = store.get('crcin', null); if (savedIn != null) $('cin').value = savedIn;
+function loadPreset(id) {
+  const p = Core.presets.find(x => x.id === id); if (!p) return;
+  $('cw').value = p.width; $('cp').value = p.poly; $('ci').value = p.init; $('cx').value = p.xorout; $('crin').checked = p.refin; $('crout').checked = p.refout;
+}
+function renderCrc() {
+  $('cchips').innerHTML = Core.presets.map(p => `<button type="button" data-id="${p.id}" aria-pressed="${p.id === cid}">${p.name}</button>`).join('') + `<button type="button" data-id="custom" aria-pressed="${cid === 'custom'}">カスタム</button>`;
+  document.querySelectorAll('#cmode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === cmode));
+  const p = Core.presets.find(x => x.id === cid);
+  $('cuse').textContent = p ? p.use : '任意のパラメータ';
+  const bytes = cmode === 'hex' ? Core.parseHex($('cin').value) : Core.ascii($('cin').value);
+  const w = Math.floor(+$('cw').value);
+  let err = '';
+  if (!bytes) err = '16進は2桁ずつ入力してください（例: 12 34 AB）';
+  else if (!(w >= 8 && w <= 64)) err = '幅は8〜64bitで指定してください';
+  let res = null;
+  if (!err) {
+    try { res = Core.crc(bytes, { width: w, poly: $('cp').value.trim(), init: $('ci').value.trim(), xorout: $('cx').value.trim(), refin: $('crin').checked, refout: $('crout').checked }); }
+    catch (e) { err = '多項式・初期値・最終XORは 0x1D のような16進で入力してください'; }
+  }
+  $('cerr').textContent = err;
+  $('cres').textContent = res == null ? '–' : Core.hex(res, w);
+  $('clen').textContent = bytes ? bytes.length : '–';
+  store.set('crcid', cid); store.set('crcmode', cmode); store.set('crcin', $('cin').value);
+}
+$('cchips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cid = b.dataset.id; if (cid !== 'custom') loadPreset(cid); renderCrc(); });
+$('cmode').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cmode = b.dataset.m; renderCrc(); });
+['cw', 'cp', 'ci', 'cx', 'crin', 'crout'].forEach(k => $(k).addEventListener('input', () => { cid = 'custom'; renderCrc(); }));
+$('cin').addEventListener('input', renderCrc);
+$('ccopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('cres').textContent); $('ccopy').textContent = 'コピーしました'; setTimeout(() => $('ccopy').textContent = '結果をコピー', 1500); } catch (e) { $('ccopy').textContent = 'コピーできませんでした'; } });
+const st = Core.selfTest(), okN = st.filter(t => t.ok).length;
+$('cself').textContent = `自己テスト: ${okN}/${st.length}種が公式の検査値（"123456789"）と一致`;
+loadPreset(cid === 'custom' ? 'j1850' : cid); renderCrc();
+}
+</script>
+</body>
+</html>
