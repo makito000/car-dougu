@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>車載エンジニアの道具箱</title>
-<meta name="claude:search" content="車載・組込みエンジニア向けの日本語ツール集。AUTOSAR E2EのProfile 1/2/4/5/6/7でCRCとカウンタを付けたり受信データを検証でき、CAN信号のIntel/Motorolaビット配置を色付きのビットマップで確認してエンコード・デコードでき、CANとCAN FDのビットタイミング候補を計算し、AUTOSAR E2Eで使われるCRCを計算できる。青いタイトル帯と方眼状のパネルが並ぶデータシート風の見た目。E2E計算機、DBCビューア、ビットタイミング計算機、CRC計算機とも呼ばれる。">
+<meta name="claude:search" content="車載・組込みエンジニア向けの日本語ツール集。AUTOSAR E2EのProfile 1/2/4/5/6/7でCRCとカウンタを付けたり受信データを検証でき、CAN信号のIntel/Motorolaビット配置を色付きのビットマップで確認してエンコード・デコードでき、CANとCAN FDのビットタイミング候補を計算し、AUTOSAR E2Eで使われるCRCを計算でき、UDS（ISO 14229）のサービスIDと否定応答コード（NRC）の早見表と、16進のバイト列から意味を表示する検索がある。青いタイトル帯と方眼状のパネルが並ぶデータシート風の見た目。E2E計算機、DBCビューア、ビットタイミング計算機、CRC計算機、UDS NRC一覧とも呼ばれる。">
 <meta name="google-site-verification" content="64Va49eAEfdRzoa9JwjE7JPpF_v6t8kl8ZFDpqsM7qI" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
@@ -40,12 +40,13 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
   <div class="wrap">
     <div>
       <h1>車載エンジニアの道具箱</h1>
-      <p>E2E・CAN・CRCの「ちょっと確認したい」をブラウザだけで。入力データは外部に送信されません。</p>
+      <p>E2E・CAN・CRC・UDSの「ちょっと確認したい」をブラウザだけで。入力データは外部に送信されません。</p>
       <nav aria-label="ツール">
         <a href="#e2e" data-v="e2e">E2E計算</a>
         <a href="#bits" data-v="bits">ビット配置</a>
         <a href="#timing" data-v="timing">ビットタイミング</a>
         <a href="#crc" data-v="crc">CRC計算</a>
+        <a href="#uds" data-v="uds">UDS早見表</a>
       </nav>
     </div>
     <span class="tag">試作版</span>
@@ -254,6 +255,40 @@ tr.best td{background:var(--zone);font-weight:600}
     </div>
   </div>
 </section>
+<style>
+.udsr{margin-top:14px;display:grid;gap:10px}
+.udsr .card{border-top:3px solid var(--ink);padding-top:8px}
+.udsr .card.neg{border-color:var(--hot)}
+.udsr .card span{display:block;font-size:13px;color:var(--sub)}
+.udsr .card b{font-family:"Space Grotesk","Noto Sans JP",sans-serif;font-size:clamp(20px,2.4vw,26px);overflow-wrap:anywhere}
+.udsr .card p{margin:2px 0 0;overflow-wrap:anywhere}
+.ut td,.ut th{text-align:left;white-space:normal}
+.ut td:first-child{white-space:nowrap}
+.ut td:nth-child(2){overflow-wrap:anywhere;word-break:break-word}
+@media(max-width:600px){.ut td{padding-inline-start:5.5em}.ut td::before{width:5em;margin-inline-start:-5.5em}}
+</style>
+<section id="v-uds">
+  <div class="head">
+    <h2>UDS（ISO 14229）早見表</h2>
+    <p>16進のバイト列を入れると、サービス名や否定応答コード（NRC）の意味を表示します。下の表は名前・16進で絞り込めます。</p>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <label for="uin">応答・要求のバイト列（16進）</label>
+      <input id="uin" class="mono" value="7F 22 31" spellcheck="false" autocomplete="off">
+      <div class="chips" id="uex" style="margin-top:10px"></div>
+      <p class="err" id="uerr"></p>
+      <div class="udsr" id="ures"></div>
+    </div>
+    <div>
+      <div class="seg" id="utab" style="max-width:360px;margin-bottom:10px"><button type="button" data-t="sid" aria-pressed="true">サービスID</button><button type="button" data-t="nrc" aria-pressed="false">NRC</button></div>
+      <label for="uq">絞り込み（例: 31、security、セッション）</label>
+      <input id="uq" spellcheck="false" autocomplete="off">
+      <div style="margin-top:10px"><table class="stack ut"><thead id="uth"></thead><tbody id="utb"></tbody></table></div>
+      <p class="note">否定応答は「7F・要求のサービスID・NRC」の3バイトです。肯定応答のサービスIDは要求のサービスID＋0x40になります。サービスIDとNRCの値は、公開されている一覧（Wikipedia「Unified Diagnostic Services」、オープンソースのUDSライブラリ）を突き合わせて確認したもので、日本語の説明は当サイトの要約です。0xF0〜0xFEのNRCは車両メーカー固有です。正式な定義や使い方は規格書（ISO 14229-1）で確認してください。</p>
+    </div>
+  </div>
+</section>
 </main>
 
 <style>
@@ -442,7 +477,114 @@ const Core = (() => {
     p06: { protect: p06, check: p06check, hdr: 5 }, p07: { protect: p07, check: p07check, hdr: 20 },
   };
 
-  return { e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
+  // ---------- UDS (ISO 14229-1) service IDs and NRCs ----------
+  // Values cross-checked against public lists (Wikipedia "Unified Diagnostic Services", py-uds docs, iso14229-1 crate).
+  const udsServices = [
+    [0x10, 'DiagnosticSessionControl', '診断セッションの切り替え'],
+    [0x11, 'ECUReset', 'ECUのリセット'],
+    [0x14, 'ClearDiagnosticInformation', 'DTC（故障コード）の消去'],
+    [0x19, 'ReadDTCInformation', 'DTC情報の読み出し'],
+    [0x22, 'ReadDataByIdentifier', 'DID指定でデータ読み出し'],
+    [0x23, 'ReadMemoryByAddress', 'アドレス指定でメモリ読み出し'],
+    [0x24, 'ReadScalingDataByIdentifier', 'DIDのスケーリング情報読み出し'],
+    [0x27, 'SecurityAccess', 'シード＆キーによるロック解除'],
+    [0x28, 'CommunicationControl', '通常通信の送受信の許可・停止'],
+    [0x29, 'Authentication', '証明書などによる認証'],
+    [0x2A, 'ReadDataByPeriodicIdentifier', 'DIDの周期送信'],
+    [0x2C, 'DynamicallyDefineDataIdentifier', 'DIDの動的定義'],
+    [0x2E, 'WriteDataByIdentifier', 'DID指定でデータ書き込み'],
+    [0x2F, 'InputOutputControlByIdentifier', '入出力の強制制御'],
+    [0x31, 'RoutineControl', 'ルーチンの開始・停止・結果取得'],
+    [0x34, 'RequestDownload', 'ダウンロード（ECUへの書き込み）開始'],
+    [0x35, 'RequestUpload', 'アップロード（ECUからの読み出し）開始'],
+    [0x36, 'TransferData', 'データ転送'],
+    [0x37, 'RequestTransferExit', 'データ転送の終了'],
+    [0x38, 'RequestFileTransfer', 'ファイル単位の転送'],
+    [0x3D, 'WriteMemoryByAddress', 'アドレス指定でメモリ書き込み'],
+    [0x3E, 'TesterPresent', 'テスタ接続中の通知（セッション維持）'],
+    [0x83, 'AccessTimingParameter', '通信タイミングパラメータの読み書き（2020年版で廃止）'],
+    [0x84, 'SecuredDataTransmission', '保護されたデータ送信'],
+    [0x85, 'ControlDTCSetting', 'DTC記録の停止・再開'],
+    [0x86, 'ResponseOnEvent', 'イベント発生時の自動応答'],
+    [0x87, 'LinkControl', '通信速度の切り替え'],
+  ];
+  const udsNrcs = [
+    [0x10, 'generalReject', '一般的な拒否'],
+    [0x11, 'serviceNotSupported', 'サービス未対応'],
+    [0x12, 'subFunctionNotSupported', 'サブファンクション未対応'],
+    [0x13, 'incorrectMessageLengthOrInvalidFormat', 'メッセージ長または形式が不正'],
+    [0x14, 'responseTooLong', '応答が長すぎる'],
+    [0x21, 'busyRepeatRequest', 'ビジー。再送してほしい'],
+    [0x22, 'conditionsNotCorrect', '実行条件を満たしていない'],
+    [0x24, 'requestSequenceError', '要求の順序が不正'],
+    [0x25, 'noResponseFromSubnetComponent', 'サブネット先から応答がない'],
+    [0x26, 'failurePreventsExecutionOfRequestedAction', '故障のため実行できない'],
+    [0x31, 'requestOutOfRange', 'パラメータが範囲外・未対応'],
+    [0x33, 'securityAccessDenied', 'セキュリティロック中'],
+    [0x34, 'authenticationRequired', '認証が必要'],
+    [0x35, 'invalidKey', 'キーが不正'],
+    [0x36, 'exceedNumberOfAttempts', '試行回数の上限超過'],
+    [0x37, 'requiredTimeDelayNotExpired', '待ち時間が経過していない'],
+    [0x38, 'secureDataTransmissionRequired', '保護された送信が必要'],
+    [0x39, 'secureDataTransmissionNotAllowed', '保護された送信は不可'],
+    [0x3A, 'secureDataVerificationFailed', '保護データの検証に失敗'],
+    [0x50, 'certificateVerificationFailedInvalidTimePeriod', '証明書検証失敗：有効期間'],
+    [0x51, 'certificateVerificationFailedInvalidSignature', '証明書検証失敗：署名'],
+    [0x52, 'certificateVerificationFailedInvalidChainOfTrust', '証明書検証失敗：信頼チェーン'],
+    [0x53, 'certificateVerificationFailedInvalidType', '証明書検証失敗：種類'],
+    [0x54, 'certificateVerificationFailedInvalidFormat', '証明書検証失敗：形式'],
+    [0x55, 'certificateVerificationFailedInvalidContent', '証明書検証失敗：内容'],
+    [0x56, 'certificateVerificationFailedInvalidScope', '証明書検証失敗：適用範囲'],
+    [0x57, 'certificateVerificationFailedInvalidCertificate', '証明書検証失敗：失効など'],
+    [0x58, 'ownershipVerificationFailed', '所有の証明に失敗'],
+    [0x59, 'challengeCalculationFailed', 'チャレンジの計算に失敗'],
+    [0x5A, 'settingAccessRightsFailed', 'アクセス権の設定に失敗'],
+    [0x5B, 'sessionKeyCreationDerivationFailed', 'セッション鍵の生成に失敗'],
+    [0x5C, 'configurationDataUsageFailed', '設定データの利用に失敗'],
+    [0x5D, 'deAuthenticationFailed', '認証解除に失敗'],
+    [0x70, 'uploadDownloadNotAccepted', 'アップロード・ダウンロードを受け付けない'],
+    [0x71, 'transferDataSuspended', 'データ転送を中断'],
+    [0x72, 'generalProgrammingFailure', '書き込み（消去・プログラム）に失敗'],
+    [0x73, 'wrongBlockSequenceCounter', 'ブロック番号が不正'],
+    [0x78, 'requestCorrectlyReceivedResponsePending', '受信済み・処理中（後で応答する）'],
+    [0x7E, 'subFunctionNotSupportedInActiveSession', '今のセッションではサブファンクション不可'],
+    [0x7F, 'serviceNotSupportedInActiveSession', '今のセッションではサービス不可'],
+    [0x81, 'rpmTooHigh', '回転数が高すぎる'],
+    [0x82, 'rpmTooLow', '回転数が低すぎる'],
+    [0x83, 'engineIsRunning', 'エンジンが動いている'],
+    [0x84, 'engineIsNotRunning', 'エンジンが止まっている'],
+    [0x85, 'engineRunTimeTooLow', 'エンジン稼働時間が短すぎる'],
+    [0x86, 'temperatureTooHigh', '温度が高すぎる'],
+    [0x87, 'temperatureTooLow', '温度が低すぎる'],
+    [0x88, 'vehicleSpeedTooHigh', '車速が高すぎる'],
+    [0x89, 'vehicleSpeedTooLow', '車速が低すぎる'],
+    [0x8A, 'throttlePedalTooHigh', 'スロットル・ペダルが大きすぎる'],
+    [0x8B, 'throttlePedalTooLow', 'スロットル・ペダルが小さすぎる'],
+    [0x8C, 'transmissionRangeNotInNeutral', '変速機がニュートラルでない'],
+    [0x8D, 'transmissionRangeNotInGear', '変速機がギアに入っていない'],
+    [0x8F, 'brakeSwitchNotClosed', 'ブレーキが踏まれていない'],
+    [0x90, 'shifterLeverNotInPark', 'シフトがパーキングでない'],
+    [0x91, 'torqueConverterClutchLocked', 'トルコンクラッチがロック中'],
+    [0x92, 'voltageTooHigh', '電圧が高すぎる'],
+    [0x93, 'voltageTooLow', '電圧が低すぎる'],
+    [0x94, 'resourceTemporarilyNotAvailable', 'リソースが一時的に使えない'],
+  ];
+  const sidOf = v => udsServices.find(s => s[0] === v);
+  const nrcOf = v => udsNrcs.find(s => s[0] === v) || (v >= 0xF0 && v <= 0xFE ? [v, 'vehicleManufacturerSpecific', '車両メーカー固有'] : null);
+  // Interpret a UDS message (bytes, first byte = SID). Returns {kind, service, nrc?, sub?}
+  function udsDecode(b) {
+    if (!b || !b.length) return null;
+    const s = b[0];
+    if (s === 0x7F) {
+      if (b.length < 3) return { kind: 'neg-short', service: b.length > 1 ? sidOf(b[1]) || null : null, reqSid: b[1] };
+      return { kind: 'negative', service: sidOf(b[1]) || null, reqSid: b[1], nrc: nrcOf(b[2]), nrcVal: b[2] };
+    }
+    if (sidOf(s)) return { kind: 'request', service: sidOf(s), sid: s };
+    if (sidOf(s - 0x40)) return { kind: 'positive', service: sidOf(s - 0x40), sid: s };
+    return { kind: 'unknown', sid: s };
+  }
+
+  return { udsServices, udsNrcs, udsDecode, nrcOf, sidOf, e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
 })();
 
 
@@ -452,7 +594,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('dougu:' + k); 
 
 const hexStr = d => d.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 // ---- routing
-const views = ['e2e', 'bits', 'timing', 'crc'];
+const views = ['e2e', 'bits', 'timing', 'crc', 'uds'];
 function route() {
   const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'e2e';
   views.forEach(n => $('v-' + n).classList.toggle('on', n === v));
@@ -675,6 +817,46 @@ $('ccopy').addEventListener('click', async () => { try { await navigator.clipboa
 const st = Core.selfTest(), okN = st.filter(t => t.ok).length;
 $('cself').textContent = `自己テスト: ${okN}/${st.length}種が公式の検査値（"123456789"）と一致`;
 loadPreset(cid === 'custom' ? 'j1850' : cid); renderCrc();
+// ---- uds
+const h2 = v => v.toString(16).toUpperCase().padStart(2, '0');
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let utab = store.get('utab', 'sid');
+const UEX = [['7F 22 31', '否定応答'], ['7F 31 78', '処理中'], ['62 F1 90', '肯定応答'], ['27 01', '要求']];
+$('uex').innerHTML = UEX.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="false">${l} ${v}</button>`).join('');
+const uin0 = store.get('uin', null); if (uin0 != null) $('uin').value = uin0;
+function card(t, main, sub, neg) { return `<div class="card${neg ? ' neg' : ''}"><span>${esc(t)}</span><b class="mono">${esc(main)}</b>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`; }
+function renderUdsLookup() {
+  const b = Core.parseHex($('uin').value); let err = '', h = '';
+  store.set('uin', $('uin').value);
+  if (!b) err = '2桁ずつの16進で入力してください（例: 7F 22 31）';
+  else if (b.length) {
+    const r = Core.udsDecode(b), sv = s => s ? `0x${h2(s[0])} ${s[1]}` : '不明', sj = s => s ? s[2] : '一覧にないサービスID';
+    if (r.kind === 'negative') {
+      h += card('種類', '否定応答（0x7F）', '', true);
+      h += card('拒否された要求', sv(r.service), r.service ? sj(r.service) : `0x${h2(r.reqSid)}：一覧にないサービスID`);
+      h += card('NRC（理由）', r.nrc ? `0x${h2(r.nrcVal)} ${r.nrc[1]}` : `0x${h2(r.nrcVal)}`, r.nrc ? r.nrc[2] : '一覧にない値（予約済みなど）', true);
+      if (r.nrcVal === 0x78) h += card('メモ', '続けて本当の応答を待つ', 'エラーではなく、ECUが処理に時間がかかることを知らせています。');
+    } else if (r.kind === 'neg-short') { h += card('種類', '否定応答（0x7F）', '', true); err = '否定応答は3バイト（7F・サービスID・NRC）です'; if (r.service) h += card('拒否された要求', sv(r.service), sj(r.service)); }
+    else if (r.kind === 'request') h += card('種類', '要求', '') + card('サービス', sv(r.service), sj(r.service)) + card('肯定応答のときの先頭バイト', '0x' + h2(r.sid + 0x40), '');
+    else if (r.kind === 'positive') h += card('種類', '肯定応答', `要求のサービスID 0x${h2(r.service[0])} ＋ 0x40`) + card('サービス', sv(r.service), sj(r.service));
+    else h += card('種類', `0x${h2(r.sid)}`, '一覧にあるサービスIDでも、その肯定応答でもありません。メーカー固有や予約済みの値の可能性があります。');
+  }
+  $('uerr').textContent = err; $('ures').innerHTML = h;
+}
+function renderUdsTable() {
+  document.querySelectorAll('#utab button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === utab));
+  store.set('utab', utab);
+  const q = $('uq').value.trim().toLowerCase().replace(/^0x/, ''), list = utab === 'sid' ? Core.udsServices : Core.udsNrcs;
+  const rows = list.filter(([v, n, j]) => !q || h2(v).toLowerCase() === q || h2(v).toLowerCase().startsWith(q) && q.length === 1 || n.toLowerCase().includes(q) || j.includes(q));
+  const L = utab === 'sid' ? ['要求', '応答', '名前', '内容'] : ['NRC', '名前', '内容'];
+  $('uth').innerHTML = '<tr>' + L.map(x => `<th>${x}</th>`).join('') + '</tr>';
+  $('utb').innerHTML = rows.map(([v, n, j]) => '<tr>' + (utab === 'sid' ? [`0x${h2(v)}`, `0x${h2(v + 0x40)}`, n, j] : [`0x${h2(v)}`, n, j]).map((c, i) => `<td data-l="${L[i]}"${i < (utab === 'sid' ? 2 : 1) ? ' class="mono"' : ''}>${esc(c)}</td>`).join('') + '</tr>').join('') || `<tr><td colspan="${L.length}" style="text-align:left">該当なし</td></tr>`;
+}
+$('uin').addEventListener('input', renderUdsLookup);
+$('uex').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('uin').value = b.dataset.v; renderUdsLookup(); });
+$('utab').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; utab = b.dataset.t; renderUdsTable(); });
+$('uq').addEventListener('input', renderUdsTable);
+renderUdsLookup(); renderUdsTable();
 }
 </script>
 </body>

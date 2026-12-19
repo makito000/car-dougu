@@ -177,6 +177,113 @@ const Core = (() => {
     p06: { protect: p06, check: p06check, hdr: 5 }, p07: { protect: p07, check: p07check, hdr: 20 },
   };
 
-  return { e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
+  // ---------- UDS (ISO 14229-1) service IDs and NRCs ----------
+  // Values cross-checked against public lists (Wikipedia "Unified Diagnostic Services", py-uds docs, iso14229-1 crate).
+  const udsServices = [
+    [0x10, 'DiagnosticSessionControl', '診断セッションの切り替え'],
+    [0x11, 'ECUReset', 'ECUのリセット'],
+    [0x14, 'ClearDiagnosticInformation', 'DTC（故障コード）の消去'],
+    [0x19, 'ReadDTCInformation', 'DTC情報の読み出し'],
+    [0x22, 'ReadDataByIdentifier', 'DID指定でデータ読み出し'],
+    [0x23, 'ReadMemoryByAddress', 'アドレス指定でメモリ読み出し'],
+    [0x24, 'ReadScalingDataByIdentifier', 'DIDのスケーリング情報読み出し'],
+    [0x27, 'SecurityAccess', 'シード＆キーによるロック解除'],
+    [0x28, 'CommunicationControl', '通常通信の送受信の許可・停止'],
+    [0x29, 'Authentication', '証明書などによる認証'],
+    [0x2A, 'ReadDataByPeriodicIdentifier', 'DIDの周期送信'],
+    [0x2C, 'DynamicallyDefineDataIdentifier', 'DIDの動的定義'],
+    [0x2E, 'WriteDataByIdentifier', 'DID指定でデータ書き込み'],
+    [0x2F, 'InputOutputControlByIdentifier', '入出力の強制制御'],
+    [0x31, 'RoutineControl', 'ルーチンの開始・停止・結果取得'],
+    [0x34, 'RequestDownload', 'ダウンロード（ECUへの書き込み）開始'],
+    [0x35, 'RequestUpload', 'アップロード（ECUからの読み出し）開始'],
+    [0x36, 'TransferData', 'データ転送'],
+    [0x37, 'RequestTransferExit', 'データ転送の終了'],
+    [0x38, 'RequestFileTransfer', 'ファイル単位の転送'],
+    [0x3D, 'WriteMemoryByAddress', 'アドレス指定でメモリ書き込み'],
+    [0x3E, 'TesterPresent', 'テスタ接続中の通知（セッション維持）'],
+    [0x83, 'AccessTimingParameter', '通信タイミングパラメータの読み書き（2020年版で廃止）'],
+    [0x84, 'SecuredDataTransmission', '保護されたデータ送信'],
+    [0x85, 'ControlDTCSetting', 'DTC記録の停止・再開'],
+    [0x86, 'ResponseOnEvent', 'イベント発生時の自動応答'],
+    [0x87, 'LinkControl', '通信速度の切り替え'],
+  ];
+  const udsNrcs = [
+    [0x10, 'generalReject', '一般的な拒否'],
+    [0x11, 'serviceNotSupported', 'サービス未対応'],
+    [0x12, 'subFunctionNotSupported', 'サブファンクション未対応'],
+    [0x13, 'incorrectMessageLengthOrInvalidFormat', 'メッセージ長または形式が不正'],
+    [0x14, 'responseTooLong', '応答が長すぎる'],
+    [0x21, 'busyRepeatRequest', 'ビジー。再送してほしい'],
+    [0x22, 'conditionsNotCorrect', '実行条件を満たしていない'],
+    [0x24, 'requestSequenceError', '要求の順序が不正'],
+    [0x25, 'noResponseFromSubnetComponent', 'サブネット先から応答がない'],
+    [0x26, 'failurePreventsExecutionOfRequestedAction', '故障のため実行できない'],
+    [0x31, 'requestOutOfRange', 'パラメータが範囲外・未対応'],
+    [0x33, 'securityAccessDenied', 'セキュリティロック中'],
+    [0x34, 'authenticationRequired', '認証が必要'],
+    [0x35, 'invalidKey', 'キーが不正'],
+    [0x36, 'exceedNumberOfAttempts', '試行回数の上限超過'],
+    [0x37, 'requiredTimeDelayNotExpired', '待ち時間が経過していない'],
+    [0x38, 'secureDataTransmissionRequired', '保護された送信が必要'],
+    [0x39, 'secureDataTransmissionNotAllowed', '保護された送信は不可'],
+    [0x3A, 'secureDataVerificationFailed', '保護データの検証に失敗'],
+    [0x50, 'certificateVerificationFailedInvalidTimePeriod', '証明書検証失敗：有効期間'],
+    [0x51, 'certificateVerificationFailedInvalidSignature', '証明書検証失敗：署名'],
+    [0x52, 'certificateVerificationFailedInvalidChainOfTrust', '証明書検証失敗：信頼チェーン'],
+    [0x53, 'certificateVerificationFailedInvalidType', '証明書検証失敗：種類'],
+    [0x54, 'certificateVerificationFailedInvalidFormat', '証明書検証失敗：形式'],
+    [0x55, 'certificateVerificationFailedInvalidContent', '証明書検証失敗：内容'],
+    [0x56, 'certificateVerificationFailedInvalidScope', '証明書検証失敗：適用範囲'],
+    [0x57, 'certificateVerificationFailedInvalidCertificate', '証明書検証失敗：失効など'],
+    [0x58, 'ownershipVerificationFailed', '所有の証明に失敗'],
+    [0x59, 'challengeCalculationFailed', 'チャレンジの計算に失敗'],
+    [0x5A, 'settingAccessRightsFailed', 'アクセス権の設定に失敗'],
+    [0x5B, 'sessionKeyCreationDerivationFailed', 'セッション鍵の生成に失敗'],
+    [0x5C, 'configurationDataUsageFailed', '設定データの利用に失敗'],
+    [0x5D, 'deAuthenticationFailed', '認証解除に失敗'],
+    [0x70, 'uploadDownloadNotAccepted', 'アップロード・ダウンロードを受け付けない'],
+    [0x71, 'transferDataSuspended', 'データ転送を中断'],
+    [0x72, 'generalProgrammingFailure', '書き込み（消去・プログラム）に失敗'],
+    [0x73, 'wrongBlockSequenceCounter', 'ブロック番号が不正'],
+    [0x78, 'requestCorrectlyReceivedResponsePending', '受信済み・処理中（後で応答する）'],
+    [0x7E, 'subFunctionNotSupportedInActiveSession', '今のセッションではサブファンクション不可'],
+    [0x7F, 'serviceNotSupportedInActiveSession', '今のセッションではサービス不可'],
+    [0x81, 'rpmTooHigh', '回転数が高すぎる'],
+    [0x82, 'rpmTooLow', '回転数が低すぎる'],
+    [0x83, 'engineIsRunning', 'エンジンが動いている'],
+    [0x84, 'engineIsNotRunning', 'エンジンが止まっている'],
+    [0x85, 'engineRunTimeTooLow', 'エンジン稼働時間が短すぎる'],
+    [0x86, 'temperatureTooHigh', '温度が高すぎる'],
+    [0x87, 'temperatureTooLow', '温度が低すぎる'],
+    [0x88, 'vehicleSpeedTooHigh', '車速が高すぎる'],
+    [0x89, 'vehicleSpeedTooLow', '車速が低すぎる'],
+    [0x8A, 'throttlePedalTooHigh', 'スロットル・ペダルが大きすぎる'],
+    [0x8B, 'throttlePedalTooLow', 'スロットル・ペダルが小さすぎる'],
+    [0x8C, 'transmissionRangeNotInNeutral', '変速機がニュートラルでない'],
+    [0x8D, 'transmissionRangeNotInGear', '変速機がギアに入っていない'],
+    [0x8F, 'brakeSwitchNotClosed', 'ブレーキが踏まれていない'],
+    [0x90, 'shifterLeverNotInPark', 'シフトがパーキングでない'],
+    [0x91, 'torqueConverterClutchLocked', 'トルコンクラッチがロック中'],
+    [0x92, 'voltageTooHigh', '電圧が高すぎる'],
+    [0x93, 'voltageTooLow', '電圧が低すぎる'],
+    [0x94, 'resourceTemporarilyNotAvailable', 'リソースが一時的に使えない'],
+  ];
+  const sidOf = v => udsServices.find(s => s[0] === v);
+  const nrcOf = v => udsNrcs.find(s => s[0] === v) || (v >= 0xF0 && v <= 0xFE ? [v, 'vehicleManufacturerSpecific', '車両メーカー固有'] : null);
+  // Interpret a UDS message (bytes, first byte = SID). Returns {kind, service, nrc?, sub?}
+  function udsDecode(b) {
+    if (!b || !b.length) return null;
+    const s = b[0];
+    if (s === 0x7F) {
+      if (b.length < 3) return { kind: 'neg-short', service: b.length > 1 ? sidOf(b[1]) || null : null, reqSid: b[1] };
+      return { kind: 'negative', service: sidOf(b[1]) || null, reqSid: b[1], nrc: nrcOf(b[2]), nrcVal: b[2] };
+    }
+    if (sidOf(s)) return { kind: 'request', service: sidOf(s), sid: s };
+    if (sidOf(s - 0x40)) return { kind: 'positive', service: sidOf(s - 0x40), sid: s };
+    return { kind: 'unknown', sid: s };
+  }
+
+  return { udsServices, udsNrcs, udsDecode, nrcOf, sidOf, e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
