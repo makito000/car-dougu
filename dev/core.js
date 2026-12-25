@@ -284,6 +284,26 @@ const Core = (() => {
     return { kind: 'unknown', sid: s };
   }
 
-  return { udsServices, udsNrcs, udsDecode, nrcOf, sidOf, e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
+  // ---------- CAN bus load (Classical CAN, data frames) ----------
+  // Worst-case frame length incl. stuff bits and 3-bit interframe space:
+  // Davis, Burns, Bril, Lukkien (2007) Eq. 1: g + 8s + 13 + floor((g + 8s - 1) / 4), g = 34 (11-bit ID) / 54 (29-bit ID).
+  function canFrameBits(dlc, ext, stuff = true) {
+    const s = Math.min(8, Math.max(0, Math.floor(dlc))), g = ext ? 54 : 34;
+    return g + 8 * s + 13 + (stuff ? Math.floor((g + 8 * s - 1) / 4) : 0);
+  }
+  // msgs: [{ext, dlc, periodMs, count}] ; bitrate in bit/s. Returns load ratios (0..1+) and per-message details.
+  function busLoad(msgs, bitrate) {
+    let worst = 0, nominal = 0;
+    const rows = msgs.map(m => {
+      const n = Math.max(0, Math.floor(m.count ?? 1)), per = m.periodMs / 1000;
+      const bw = canFrameBits(m.dlc, m.ext, true), bn = canFrameBits(m.dlc, m.ext, false);
+      const lw = per > 0 ? n * bw / per / bitrate : 0, ln = per > 0 ? n * bn / per / bitrate : 0;
+      worst += lw; nominal += ln;
+      return { bitsWorst: bw, bitsNominal: bn, timeWorst: bw / bitrate, loadWorst: lw, loadNominal: ln };
+    });
+    return { worst, nominal, rows };
+  }
+
+  return { canFrameBits, busLoad, udsServices, udsNrcs, udsDecode, nrcOf, sidOf, e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
 })();
 if (typeof module !== 'undefined') module.exports = Core;
