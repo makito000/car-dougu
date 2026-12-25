@@ -65,5 +65,17 @@ eq('decode C5 (positive 0x85)', C.udsDecode([0xC5]).service[1], 'ControlDTCSetti
 eq('decode 10 03 (request)', C.udsDecode([0x10, 0x03]).kind, 'request');
 eq('decode 7F 31 (short)', C.udsDecode([0x7F, 0x31]).kind, 'neg-short');
 eq('decode AA unknown', C.udsDecode([0xAA]).kind, 'unknown');
+// CAN bus load: Davis, Burns, Bril, Lukkien, "CAN schedulability analysis: Refuted, revisited and revised",
+// Real-Time Systems 35 (2007), Eq. 1-3 and Sec. 1.4 (7-byte, 11-bit ID, 125 kbit/s -> 125 bits, 1 ms).
+eq('CAN std 8B worst = 135 bits', C.canFrameBits(8, false), 135);
+eq('CAN ext 8B worst = 160 bits', C.canFrameBits(8, true), 160);
+eq('CAN std 7B worst = 125 bits (paper 1.4)', C.canFrameBits(7, false), 125);
+eq('CAN std 7B @125k = 1 ms (paper 1.4)', C.busLoad([{ ext: false, dlc: 7, periodMs: 10 }], 125000).rows[0].timeWorst, 0.001);
+let simp = true; for (let s = 0; s <= 8; s++) if (C.canFrameBits(s, false) !== 55 + 10 * s || C.canFrameBits(s, true) !== 80 + 10 * s) simp = false;
+eq('CAN Eq.1 = Eq.2 (55+10s) / Eq.3 (80+10s) for DLC 0-8', simp, true);
+eq('CAN std 8B no stuffing = 111 bits', C.canFrameBits(8, false, false), 111);
+eq('CAN DLC clipped to 8', C.canFrameBits(15, false), 135);
+const bl = C.busLoad([{ ext: false, dlc: 8, periodMs: 10 }, { ext: true, dlc: 8, periodMs: 20, count: 2 }], 500000);
+eq('bus load 500k', +(bl.worst * 100).toFixed(6), 2.7 + 3.2);
 console.log(fail ? `${fail} FAILED` : 'ALL PASSED');
 process.exit(fail ? 1 : 0);

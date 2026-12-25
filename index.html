@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>車載エンジニアの道具箱</title>
-<meta name="claude:search" content="車載・組込みエンジニア向けの日本語ツール集。AUTOSAR E2EのProfile 1/2/4/5/6/7でCRCとカウンタを付けたり受信データを検証でき、CAN信号のIntel/Motorolaビット配置を色付きのビットマップで確認してエンコード・デコードでき、CANとCAN FDのビットタイミング候補を計算し、AUTOSAR E2Eで使われるCRCを計算でき、UDS（ISO 14229）のサービスIDと否定応答コード（NRC）の早見表と、16進のバイト列から意味を表示する検索がある。青いタイトル帯と方眼状のパネルが並ぶデータシート風の見た目。E2E計算機、DBCビューア、ビットタイミング計算機、CRC計算機、UDS NRC一覧とも呼ばれる。">
+<meta name="claude:search" content="車載・組込みエンジニア向けの日本語ツール集。AUTOSAR E2EのProfile 1/2/4/5/6/7でCRCとカウンタを付けたり受信データを検証でき、CAN信号のIntel/Motorolaビット配置を色付きのビットマップで確認してエンコード・デコードでき、CANとCAN FDのビットタイミング候補を計算し、CANのバス負荷率を標準ID/拡張ID・DLC・周期から最悪ケースのスタッフビット込みで計算でき、AUTOSAR E2Eで使われるCRCを計算でき、UDS（ISO 14229）のサービスIDと否定応答コード（NRC）の早見表と、16進のバイト列から意味を表示する検索がある。青いタイトル帯と方眼状のパネルが並ぶデータシート風の見た目。E2E計算機、DBCビューア、ビットタイミング計算機、CANバス負荷計算機、CRC計算機、UDS NRC一覧とも呼ばれる。">
 <meta name="google-site-verification" content="64Va49eAEfdRzoa9JwjE7JPpF_v6t8kl8ZFDpqsM7qI" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600&family=Inter:wght@400;600&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
@@ -45,6 +45,7 @@ nav a[aria-current=page]{background:var(--bg);color:var(--ink)}
         <a href="#e2e" data-v="e2e">E2E計算</a>
         <a href="#bits" data-v="bits">ビット配置</a>
         <a href="#timing" data-v="timing">ビットタイミング</a>
+        <a href="#load" data-v="load">バス負荷</a>
         <a href="#crc" data-v="crc">CRC計算</a>
         <a href="#uds" data-v="uds">UDS早見表</a>
       </nav>
@@ -218,6 +219,49 @@ tr.best td{background:var(--zone);font-weight:600}
       <div class="tlab" id="tlab"></div>
       <div class="scroll" style="margin-top:10px"><table class="stack"><thead><tr><th>BRP</th><th>tq数</th><th>tq</th><th>Prop+Seg1</th><th>Seg2</th><th>SJW</th><th>サンプル点</th></tr></thead><tbody id="tb"></tbody></table></div>
       <p class="note">SJWはSeg2と同じ値を初期案として表示しています（CAN FDで一般的な考え方）。セグメント長やBRPの上限はCANコントローラごとに異なるため、採用前にデータシートの制約を確認してください。CAN FDのデータフェーズでは、送信遅延補償（TDC）の設定も別途必要です。</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.lrow{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.8fr) minmax(0,1fr) minmax(0,.8fr) 44px;gap:6px;align-items:end;margin-top:8px}
+.lrow label{font-size:12px;margin-bottom:2px}
+.lrow input,.lrow select{padding:8px 6px}
+.lrow .x{min-height:44px;border:1px solid var(--line);background:var(--bg);border-radius:6px;cursor:pointer;font-size:18px;color:var(--sub)}
+.lbar{height:28px;border-radius:8px;background:var(--zone);position:relative;overflow:hidden;margin:8px 0 2px}
+.lbar i{position:absolute;inset:0 auto 0 0;background:var(--co)}
+.lbar i.n{background:#5b7cff;opacity:.55}
+.lbar i.over{background:var(--hot)}
+.lbar span{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.lt td:first-child{text-align:left}
+</style>
+<section id="v-load">
+  <div class="head">
+    <h2>CANバス負荷率の計算</h2>
+    <p>メッセージごとにID形式・データ長（DLC）・周期を入れると、スタッフビットが最大に入った場合の負荷率を計算します（Classical CANのデータフレーム）。</p>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <div class="fields">
+        <div class="full"><label for="lrate">ビットレート（kbps）</label><input id="lrate" type="number" step="any" value="500" inputmode="decimal"></div>
+        <div class="full chips" id="lchips"></div>
+        <div class="full"><label for="llim">目安とする上限（%）</label><input id="llim" type="number" step="any" value="50" inputmode="decimal"></div>
+      </div>
+      <div id="lrows"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px"><button class="btn" id="ladd" type="button">メッセージを追加</button><button class="btn ghost" id="lex" type="button">例に戻す</button></div>
+      <p class="err" id="lerr"></p>
+    </div>
+    <div>
+      <div class="verdict" id="lv">–</div>
+      <div class="lbar" id="lbar"></div>
+      <div class="legend"><span><i style="background:var(--co)"></i>最悪ケース（スタッフビット最大）</span><span><i style="background:#5b7cff;opacity:.55"></i>スタッフビットなし</span><span><i style="background:var(--ink);width:3px"></i>上限の目安</span></div>
+      <div class="out">
+        <div><span>最悪ケースの負荷率</span><b id="lw">–</b></div>
+        <div><span>スタッフビットなし</span><b id="ln">–</b></div>
+        <div><span>1秒あたりのフレーム数</span><b id="lf">–</b></div>
+      </div>
+      <div class="scroll" style="margin-top:14px"><table class="stack lt"><thead><tr><th>#</th><th>最大ビット数</th><th>送信時間</th><th>負荷率</th></tr></thead><tbody id="ltb"></tbody></table></div>
+      <p class="note">1フレームの最大ビット数は、Davisらの論文（2007年、Real-Time Systems誌「Controller Area Network (CAN) schedulability analysis: Refuted, revisited and revised」）の式を使っています：<span class="mono">g + 8×DLC + 13 + ⌊(g + 8×DLC − 1) ÷ 4⌋</span>（gは標準IDで34、拡張IDで54）。フレーム間スペース3ビットを含み、8バイトのフレームは標準IDで135ビット、拡張IDで160ビットになります。実際のスタッフビットはデータ次第で、通常はこの最悪値より少なくなります。標準IDは11bit、拡張IDは29bitです。CAN FD、リモートフレーム、エラーフレームや再送は含みません。「上限の目安」は当サイトの初期値で、規格の値ではありません。</p>
     </div>
   </div>
 </section>
@@ -584,7 +628,27 @@ const Core = (() => {
     return { kind: 'unknown', sid: s };
   }
 
-  return { udsServices, udsNrcs, udsDecode, nrcOf, sidOf, e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
+  // ---------- CAN bus load (Classical CAN, data frames) ----------
+  // Worst-case frame length incl. stuff bits and 3-bit interframe space:
+  // Davis, Burns, Bril, Lukkien (2007) Eq. 1: g + 8s + 13 + floor((g + 8s - 1) / 4), g = 34 (11-bit ID) / 54 (29-bit ID).
+  function canFrameBits(dlc, ext, stuff = true) {
+    const s = Math.min(8, Math.max(0, Math.floor(dlc))), g = ext ? 54 : 34;
+    return g + 8 * s + 13 + (stuff ? Math.floor((g + 8 * s - 1) / 4) : 0);
+  }
+  // msgs: [{ext, dlc, periodMs, count}] ; bitrate in bit/s. Returns load ratios (0..1+) and per-message details.
+  function busLoad(msgs, bitrate) {
+    let worst = 0, nominal = 0;
+    const rows = msgs.map(m => {
+      const n = Math.max(0, Math.floor(m.count ?? 1)), per = m.periodMs / 1000;
+      const bw = canFrameBits(m.dlc, m.ext, true), bn = canFrameBits(m.dlc, m.ext, false);
+      const lw = per > 0 ? n * bw / per / bitrate : 0, ln = per > 0 ? n * bn / per / bitrate : 0;
+      worst += lw; nominal += ln;
+      return { bitsWorst: bw, bitsNominal: bn, timeWorst: bw / bitrate, loadWorst: lw, loadNominal: ln };
+    });
+    return { worst, nominal, rows };
+  }
+
+  return { canFrameBits, busLoad, udsServices, udsNrcs, udsDecode, nrcOf, sidOf, e2e, crcAS, crc, presets, ascii, parseHex, hex, selfTest, positions, decode, encode, rawRange, physToRaw, bitTiming };
 })();
 
 
@@ -594,7 +658,7 @@ const store = { get(k, d) { try { const v = localStorage.getItem('dougu:' + k); 
 
 const hexStr = d => d.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join(' ');
 // ---- routing
-const views = ['e2e', 'bits', 'timing', 'crc', 'uds'];
+const views = ['e2e', 'bits', 'timing', 'load', 'crc', 'uds'];
 function route() {
   const v = views.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'e2e';
   views.forEach(n => $('v-' + n).classList.toggle('on', n === v));
@@ -781,6 +845,47 @@ function renderTiming() {
 ['clk', 'rate', 'spt', 'brpm', 'nmin', 'nmax'].forEach(k => $(k).addEventListener('input', renderTiming));
 $('rchips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const x = +b.dataset.r; $('rate').value = x; if (x >= 1000 && +$('spt').value > 77) $('spt').value = 75; if (x >= 1000 && +$('nmin').value > 5) $('nmin').value = 5; renderTiming(); });
 renderTiming();
+
+// ---- bus load
+const LEX = [{ ext: false, dlc: 8, p: 10, n: 6 }, { ext: false, dlc: 8, p: 20, n: 10 }, { ext: false, dlc: 4, p: 100, n: 20 }, { ext: true, dlc: 8, p: 50, n: 4 }];
+let lmsgs = store.get('lmsgs', null) || LEX.map(x => ({ ...x }));
+const lr0 = store.get('lrate', null); if (lr0 != null) $('lrate').value = lr0;
+const ll0 = store.get('llim', null); if (ll0 != null) $('llim').value = ll0;
+function lrowsHtml() {
+  $('lrows').innerHTML = lmsgs.map((m, i) => `<div class="lrow" data-i="${i}">
+    <div><label for="lx${i}">#${i + 1} ID</label><select id="lx${i}" data-k="ext"><option value="0"${m.ext ? '' : ' selected'}>標準</option><option value="1"${m.ext ? ' selected' : ''}>拡張</option></select></div>
+    <div><label for="ld${i}">DLC</label><input id="ld${i}" data-k="dlc" type="number" min="0" max="8" value="${m.dlc}" inputmode="numeric"></div>
+    <div><label for="lp${i}">周期ms</label><input id="lp${i}" data-k="p" type="number" min="0" step="any" value="${m.p}" inputmode="decimal"></div>
+    <div><label for="ln${i}">本数</label><input id="ln${i}" data-k="n" type="number" min="0" value="${m.n}" inputmode="numeric"></div>
+    <button type="button" class="x" data-del="${i}" aria-label="#${i + 1}を削除">×</button></div>`).join('');
+}
+const pct = v => (v * 100).toFixed(2) + '%';
+function renderLoad() {
+  const r = +$('lrate').value;
+  $('lchips').innerHTML = [125, 250, 500, 1000].map(x => `<button type="button" data-r="${x}" aria-pressed="${x === r}">${x >= 1000 ? x / 1000 + 'M' : x + 'k'}</button>`).join('');
+  const lim = +$('llim').value, errs = [];
+  if (!(r > 0)) errs.push('ビットレートを入力してください');
+  lmsgs.forEach((m, i) => { if (!(m.dlc >= 0 && m.dlc <= 8 && Number.isInteger(m.dlc))) errs.push(`#${i + 1}: DLCは0〜8の整数です（CAN FDは対象外）`); if (!(m.p > 0)) errs.push(`#${i + 1}: 周期は0より大きくしてください`); if (!(m.n >= 0)) errs.push(`#${i + 1}: 本数は0以上です`); });
+  $('lerr').textContent = errs.join(' / ');
+  store.set('lmsgs', lmsgs); store.set('lrate', $('lrate').value); store.set('llim', $('llim').value);
+  if (errs.length || !lmsgs.length) { ['lw', 'ln', 'lf'].forEach(k => $(k).textContent = '–'); $('lv').textContent = lmsgs.length ? '–' : 'メッセージを追加してください'; $('lv').className = 'verdict'; $('lbar').innerHTML = ''; $('ltb').innerHTML = ''; return; }
+  const res = Core.busLoad(lmsgs.map(m => ({ ext: m.ext, dlc: m.dlc, periodMs: m.p, count: m.n })), r * 1000);
+  const over = lim > 0 && res.worst * 100 > lim;
+  $('lv').textContent = `最悪ケース ${pct(res.worst)}` + (res.worst >= 1 ? '（100%超：送りきれません）' : over ? '（目安を超えています）' : '');
+  $('lv').className = 'verdict ' + (over || res.worst >= 1 ? 'ng' : 'ok');
+  $('lw').textContent = pct(res.worst); $('ln').textContent = pct(res.nominal);
+  $('lf').textContent = fmt(+lmsgs.reduce((a, m) => a + Math.floor(m.n) * 1000 / m.p, 0).toFixed(1));
+  const wd = v => Math.min(100, v * 100) + '%';
+  $('lbar').innerHTML = `<i style="width:${wd(res.worst)}" class="${over || res.worst >= 1 ? 'over' : ''}"></i><i class="n" style="width:${wd(res.nominal)}"></i>` + (lim > 0 && lim < 100 ? `<span style="left:calc(${lim}% - 1px)"></span>` : '');
+  $('ltb').innerHTML = res.rows.map((x, i) => `<tr><td data-l="#">#${i + 1} ${lmsgs[i].ext ? '拡張' : '標準'} DLC${lmsgs[i].dlc} × ${Math.floor(lmsgs[i].n)}本</td><td data-l="最大ビット数">${x.bitsWorst} bit</td><td data-l="送信時間">${fmt(+(x.timeWorst * 1e6).toFixed(3))} µs</td><td data-l="負荷率">${pct(x.loadWorst)}</td></tr>`).join('');
+}
+$('lrows').addEventListener('input', e => { const el = e.target, row = el.closest('.lrow'); if (!row) return; const m = lmsgs[+row.dataset.i], k = el.dataset.k; m[k] = k === 'ext' ? el.value === '1' : el.value === '' ? NaN : +el.value; renderLoad(); });
+$('lrows').addEventListener('click', e => { const b = e.target.closest('[data-del]'); if (!b) return; lmsgs.splice(+b.dataset.del, 1); lrowsHtml(); renderLoad(); });
+$('ladd').addEventListener('click', () => { lmsgs.push({ ext: false, dlc: 8, p: 100, n: 1 }); lrowsHtml(); renderLoad(); });
+$('lex').addEventListener('click', () => { lmsgs = LEX.map(x => ({ ...x })); $('lrate').value = 500; $('llim').value = 50; lrowsHtml(); renderLoad(); });
+$('lchips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('lrate').value = b.dataset.r; renderLoad(); });
+['lrate', 'llim'].forEach(k => $(k).addEventListener('input', renderLoad));
+lrowsHtml(); renderLoad();
 
 // ---- crc
 let cid = store.get('crcid', 'j1850'), cmode = store.get('crcmode', 'hex');
